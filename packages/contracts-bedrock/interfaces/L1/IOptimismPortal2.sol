@@ -12,6 +12,13 @@ import { IProxyAdminOwnedBase } from "interfaces/universal/IProxyAdminOwnedBase.
 import { IETHLockbox } from "interfaces/L1/IETHLockbox.sol";
 
 interface IOptimismPortal2 is IProxyAdminOwnedBase {
+    error OptimismPortal_DepositCeilingExceeded();
+    error OptimismPortal_InvalidDepositCeiling();
+    event NativeDepositCeilingChanged(uint256 ceiling);
+
+    function nativeDepositCeiling() external view returns (uint256);
+    function raiseNativeDepositCeiling(uint256 _ceiling) external;
+
     error ContentLengthMismatch();
     error EmptyItem();
     error InvalidDataRemainder();

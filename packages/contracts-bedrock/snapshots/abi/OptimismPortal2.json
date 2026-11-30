@@ -382,6 +382,19 @@
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "nativeDepositCeiling",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "bytes32",
@@ -611,6 +624,19 @@
     "type": "function"
   },
   {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "_ceiling",
+        "type": "uint256"
+      }
+    ],
+    "name": "raiseNativeDepositCeiling",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
     "inputs": [],
     "name": "respectedGameType",
     "outputs": [
@@ -705,6 +731,19 @@
       }
     ],
     "name": "Initialized",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "ceiling",
+        "type": "uint256"
+      }
+    ],
+    "name": "NativeDepositCeilingChanged",
     "type": "event"
   },
   {
@@ -893,6 +932,11 @@
   },
   {
     "inputs": [],
+    "name": "OptimismPortal_DepositCeilingExceeded",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "OptimismPortal_DisputeGameNotInvalidated",
     "type": "error"
   },
@@ -909,6 +953,11 @@
   {
     "inputs": [],
     "name": "OptimismPortal_ImproperDisputeGame",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "OptimismPortal_InvalidDepositCeiling",
     "type": "error"
   },
   {

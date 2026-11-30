@@ -17,6 +17,7 @@ import { SecureMerkleTrie } from "src/libraries/trie/SecureMerkleTrie.sol";
 import { AddressAliasHelper } from "src/vendor/AddressAliasHelper.sol";
 import { Claim, GameStatus, GameType, GameTypes } from "src/dispute/lib/Types.sol";
 import { Features } from "src/libraries/Features.sol";
+import { Rootstock } from "src/libraries/Rootstock.sol";
 
 // Interfaces
 import { ISemver } from "interfaces/universal/ISemver.sol";
@@ -130,6 +131,13 @@ contract OptimismPortal2 is Initializable, ResourceMetering, ReinitializableBase
     /// @custom:legacy
     /// @custom:spacer superRootsActive
     bool private spacer_63_20_1;
+
+    /// @notice Maximum native RBTC in the lockbox and L1 messenger after a new deposit.
+    uint256 public nativeDepositCeiling;
+
+    event NativeDepositCeilingChanged(uint256 ceiling);
+    error OptimismPortal_DepositCeilingExceeded();
+    error OptimismPortal_InvalidDepositCeiling();
 
     /// @notice Emitted when the Portal is migrated.
     /// @param oldLockbox The lockbox before the migration
@@ -252,9 +260,9 @@ contract OptimismPortal2 is Initializable, ResourceMetering, ReinitializableBase
     error OptimismPortal_DisputeGameNotInvalidated();
 
     /// @notice Semantic version.
-    /// @custom:semver 5.11.0
+    /// @custom:semver 5.12.0
     function version() public pure virtual returns (string memory) {
-        return "5.11.0";
+        return "5.12.0";
     }
 
     /// @param _proofMaturityDelaySeconds The proof maturity delay in seconds.
@@ -292,10 +300,30 @@ contract OptimismPortal2 is Initializable, ResourceMetering, ReinitializableBase
         // initialization of the contract.
         if (l2Sender == address(0)) {
             l2Sender = Constants.DEFAULT_L2_SENDER;
+            if (Rootstock.isL1(block.chainid)) {
+                nativeDepositCeiling = 10 ether;
+                emit NativeDepositCeilingChanged(nativeDepositCeiling);
+            }
         }
 
         // Initialize the ResourceMetering contract.
         __ResourceMetering_init();
+    }
+
+    /// @notice Activates the launch ceiling on upgrade or raises an active ceiling.
+    function raiseNativeDepositCeiling(uint256 _ceiling) external {
+        uint256 current = nativeDepositCeiling;
+        if (current == 0) {
+            // upgradeAndCall enters through the ProxyAdmin when activating an existing portal.
+            _assertOnlyProxyAdminOrProxyAdminOwner();
+            if (_ceiling != 10 ether || !Rootstock.isL1(block.chainid)) revert OptimismPortal_InvalidDepositCeiling();
+            _assertValidLockboxState();
+        } else {
+            _assertOnlyProxyAdminOwner();
+            if (_ceiling <= current) revert OptimismPortal_InvalidDepositCeiling();
+        }
+        nativeDepositCeiling = _ceiling;
+        emit NativeDepositCeilingChanged(_ceiling);
     }
 
     /// @notice Getter for the current paused status.
@@ -735,7 +763,15 @@ contract OptimismPortal2 is Initializable, ResourceMetering, ReinitializableBase
 
         // If using ETHLockbox, lock the ETH in the ETHLockbox.
         if (_isUsingLockbox()) {
-            if (msg.value > 0) ethLockbox.lockETH{ value: msg.value }();
+            if (msg.value > 0) {
+                uint256 ceiling = nativeDepositCeiling;
+                if (
+                    Rootstock.isL1(block.chainid)
+                        && address(ethLockbox).balance + systemConfig.l1CrossDomainMessenger().balance + msg.value
+                            > ceiling
+                ) revert OptimismPortal_DepositCeilingExceeded();
+                ethLockbox.lockETH{ value: msg.value }();
+            }
         }
 
         // Just to be safe, make sure that people specify address(0) as the target when doing
