@@ -127,6 +127,10 @@
     "initCodeHash": "0x50452b7514964a4c9cb75963ad5439d08d7b4e7908a41d555c9d380e17c85d55",
     "sourceCodeHash": "0x934698844664ca01b0898fc4fafd74d9685977dd141e71823c9ef7501cee505e"
   },
+  "src/L2/RSKL2ToL1MessagePasser.sol:RSKL2ToL1MessagePasser": {
+    "initCodeHash": "0xd3aaad82cbcf7aefed22ae7aa5216db7d64a5328b4c74e287e5a0085a3ff4616",
+    "sourceCodeHash": "0x57c1f3dfa8bf44c71d8443738184e6d57118eb14272c0c04b6b1e07a66ae7471"
+  },
   "src/L2/SequencerFeeVault.sol:SequencerFeeVault": {
     "initCodeHash": "0xf51c910e8b09a8884aa793a9ed1cf5828f007140eb50e38c02028f51333b8e4f",
     "sourceCodeHash": "0x5e91f103e14750fdc05bbd3c6d121547a76dfed86b94431e1cee6fe229bdbfdd"

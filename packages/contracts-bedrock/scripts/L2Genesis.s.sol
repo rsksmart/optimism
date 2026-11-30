@@ -36,6 +36,7 @@ import { IL2DevFeatureFlags } from "interfaces/L2/IL2DevFeatureFlags.sol";
 import { IFeeVault } from "interfaces/L2/IFeeVault.sol";
 import { DevFeatures } from "src/libraries/DevFeatures.sol";
 import { Features } from "src/libraries/Features.sol";
+import { Rootstock } from "src/libraries/Rootstock.sol";
 
 /// @title L2Genesis
 /// @notice Generates the genesis state for the L2 network.
@@ -268,7 +269,7 @@ contract L2Genesis is Script {
         setL1BlockNumber(); // 13: L1_BLOCK_NUMBER is deprecated and not used in OP-Stack
         setL2ERC721Bridge(); // 14
         setL1Block(_input); // 15
-        setL2ToL1MessagePasser(_input.useCustomGasToken); // 16
+        setL2ToL1MessagePasser(_input); // 16
         setOptimismMintableERC721Factory(); // 17
         setBaseFeeVault(_input); // 19
         setL1FeeVault(_input); // 1A
@@ -427,9 +428,9 @@ contract L2Genesis is Script {
     }
 
     /// @notice This predeploy is following the safety invariant #1.
-    function setL2ToL1MessagePasser(bool _useCustomGasToken) internal {
-        if (_useCustomGasToken) {
-            string memory cname = "L2ToL1MessagePasserCGT";
+    function setL2ToL1MessagePasser(Input memory _input) internal {
+        if (_input.useCustomGasToken || Rootstock.isL1(_input.l1ChainID)) {
+            string memory cname = _input.useCustomGasToken ? "L2ToL1MessagePasserCGT" : "RSKL2ToL1MessagePasser";
             address impl = Predeploys.predeployToCodeNamespace(Predeploys.L2_TO_L1_MESSAGE_PASSER);
             vm.etch(impl, DeployUtils.getDeployedCode(cname));
         } else {
