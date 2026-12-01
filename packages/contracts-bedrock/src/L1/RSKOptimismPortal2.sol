@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.15;
 
+import { Storage } from "src/libraries/Storage.sol";
 import { OptimismPortal2 } from "src/L1/OptimismPortal2.sol";
 
 /// @custom:proxied true
 /// @notice Rootstock portal with a temporary ceiling on native RBTC deposits.
 contract RSKOptimismPortal2 is OptimismPortal2 {
-    /// @notice Maximum native RBTC in the lockbox and L1 messenger after a new deposit.
-    uint256 public nativeDepositCeiling;
+    // ERC-7201 root for rootstock.storage.DepositCap, outside the upstream portal layout.
+    bytes32 internal constant DEPOSIT_CAP_SLOT = 0x4b27bcb6e6fe5388aee2ea6a24bd18e0e68de682d17dbc01cc86b3b159de8800;
+
+    uint256 internal constant LAUNCH_CEILING = 10 ether;
 
     event NativeDepositCeilingChanged(uint256 ceiling);
     error OptimismPortal_DepositCeilingExceeded();
@@ -20,29 +23,34 @@ contract RSKOptimismPortal2 is OptimismPortal2 {
         return "5.11.1";
     }
 
+    /// @notice Maximum RBTC in the lockbox and L1 messenger after a deposit.
+    function nativeDepositCeiling() public view returns (uint256) {
+        return Storage.getUint(DEPOSIT_CAP_SLOT);
+    }
+
     /// @notice Activates the launch ceiling on upgrade or raises an active ceiling.
     function raiseNativeDepositCeiling(uint256 _ceiling) external {
-        uint256 current = nativeDepositCeiling;
+        uint256 current = nativeDepositCeiling();
         if (current == 0) {
             // upgradeAndCall enters through the ProxyAdmin when activating an existing portal.
             _assertOnlyProxyAdminOrProxyAdminOwner();
-            if (_ceiling != 10 ether) revert OptimismPortal_InvalidDepositCeiling();
+            if (_ceiling != LAUNCH_CEILING) revert OptimismPortal_InvalidDepositCeiling();
             _assertValidLockboxState();
         } else {
             _assertOnlyProxyAdminOwner();
             if (_ceiling <= current) revert OptimismPortal_InvalidDepositCeiling();
         }
-        nativeDepositCeiling = _ceiling;
+        Storage.setUint(DEPOSIT_CAP_SLOT, _ceiling);
         emit NativeDepositCeilingChanged(_ceiling);
     }
 
     function _onFirstInitialization() internal override {
-        nativeDepositCeiling = 10 ether;
-        emit NativeDepositCeilingChanged(nativeDepositCeiling);
+        Storage.setUint(DEPOSIT_CAP_SLOT, LAUNCH_CEILING);
+        emit NativeDepositCeilingChanged(LAUNCH_CEILING);
     }
 
     function _checkDeposit() internal view override {
-        uint256 ceiling = nativeDepositCeiling;
+        uint256 ceiling = nativeDepositCeiling();
         if (address(ethLockbox).balance + systemConfig.l1CrossDomainMessenger().balance + msg.value > ceiling) {
             revert OptimismPortal_DepositCeilingExceeded();
         }
