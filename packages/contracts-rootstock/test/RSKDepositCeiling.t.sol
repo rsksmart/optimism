@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.15;
 
-import {IOptimismPortal2} from "interfaces/L1/IOptimismPortal2.sol";
+import {IRSKOptimismPortal2} from "interfaces/L1/IRSKOptimismPortal2.sol";
 import {IProxyAdminOwnedBase} from "interfaces/universal/IProxyAdminOwnedBase.sol";
 import {Encoding} from "src/libraries/Encoding.sol";
 import {Predeploys} from "src/libraries/Predeploys.sol";
@@ -10,14 +10,14 @@ import {RSKOPCTestBase} from "./helpers/RSKOPCTestBase.sol";
 contract RSKDepositCeiling_Test is RSKOPCTestBase {
     event TransactionDeposited(address indexed from, address indexed to, uint256 indexed version, bytes opaqueData);
 
-    IOptimismPortal2 internal portal;
+    IRSKOptimismPortal2 internal portal;
     address internal alice = makeAddr("alice");
 
     function setUp() public override {
         vm.chainId(33);
         super.setUp();
         chainContracts = _runSplitter();
-        portal = IOptimismPortal2(payable(address(chainContracts.optimismPortal)));
+        portal = IRSKOptimismPortal2(payable(address(chainContracts.optimismPortal)));
         vm.deal(alice, 20 ether);
     }
 
@@ -27,7 +27,7 @@ contract RSKDepositCeiling_Test is RSKOPCTestBase {
         portal.depositTransaction{value: 4 ether}(alice, 4 ether, 100_000, false, "");
         chainContracts.l1StandardBridge.depositETH{value: 6 ether}(100_000, "");
         assertEq(address(chainContracts.ethLockbox).balance, 10 ether);
-        vm.expectRevert(IOptimismPortal2.OptimismPortal_DepositCeilingExceeded.selector);
+        vm.expectRevert(IRSKOptimismPortal2.OptimismPortal_DepositCeilingExceeded.selector);
         chainContracts.l1StandardBridge.depositETH{value: 1}(100_000, "");
         // A forced transaction can spend an existing L2 balance at the ceiling.
         vm.expectEmit(true, true, true, true, address(portal));
@@ -42,7 +42,7 @@ contract RSKDepositCeiling_Test is RSKOPCTestBase {
         vm.deal(address(chainContracts.ethLockbox), 7 ether);
         vm.deal(address(chainContracts.l1CrossDomainMessenger), 2 ether);
         vm.startPrank(alice, alice);
-        vm.expectRevert(IOptimismPortal2.OptimismPortal_DepositCeilingExceeded.selector);
+        vm.expectRevert(IRSKOptimismPortal2.OptimismPortal_DepositCeilingExceeded.selector);
         portal.depositTransaction{value: 1 ether + 1}(alice, 0, 100_000, false, "");
         (bool ok,) = address(portal).call{value: 1 ether}("");
         assertTrue(ok);
@@ -54,11 +54,11 @@ contract RSKDepositCeiling_Test is RSKOPCTestBase {
         vm.expectRevert(IProxyAdminOwnedBase.ProxyAdminOwnedBase_NotProxyAdminOwner.selector);
         portal.raiseNativeDepositCeiling(11 ether);
         vm.startPrank(proxyAdminOwner);
-        vm.expectRevert(IOptimismPortal2.OptimismPortal_InvalidDepositCeiling.selector);
+        vm.expectRevert(IRSKOptimismPortal2.OptimismPortal_InvalidDepositCeiling.selector);
         portal.raiseNativeDepositCeiling(9 ether);
         portal.raiseNativeDepositCeiling(12 ether);
         assertEq(portal.nativeDepositCeiling(), 12 ether);
-        vm.expectRevert(IOptimismPortal2.OptimismPortal_InvalidDepositCeiling.selector);
+        vm.expectRevert(IRSKOptimismPortal2.OptimismPortal_InvalidDepositCeiling.selector);
         portal.raiseNativeDepositCeiling(0);
         vm.stopPrank();
         assertEq(portal.nativeDepositCeiling(), 12 ether);
@@ -78,7 +78,7 @@ contract RSKDepositCeiling_Test is RSKOPCTestBase {
             nonce, alice, recipient, 1 ether, 0, hex"0102"
         );
         assertEq(address(chainContracts.l1CrossDomainMessenger).balance, 1 ether);
-        vm.expectRevert(IOptimismPortal2.OptimismPortal_DepositCeilingExceeded.selector);
+        vm.expectRevert(IRSKOptimismPortal2.OptimismPortal_DepositCeilingExceeded.selector);
         portal.depositTransaction{value: 1}(alice, 0, 100_000, false, "");
         vm.clearMockedCalls();
         chainContracts.l1CrossDomainMessenger.relayMessage(nonce, alice, recipient, 1 ether, 0, hex"0102");
@@ -90,7 +90,7 @@ contract RSKDepositCeiling_Test is RSKOPCTestBase {
 
 // Use the stock deployment path to start with an initialized portal and existing custody.
 contract RSKDepositCeilingUpgrade_Test is RSKOPCTestBase {
-    IOptimismPortal2 internal portal;
+    IRSKOptimismPortal2 internal portal;
     address internal implementation;
     address internal alice = makeAddr("alice");
 
@@ -98,13 +98,13 @@ contract RSKDepositCeilingUpgrade_Test is RSKOPCTestBase {
         vm.chainId(31337);
         super.setUp();
         chainContracts = _runSplitter();
-        portal = IOptimismPortal2(payable(address(chainContracts.optimismPortal)));
+        portal = IRSKOptimismPortal2(payable(address(chainContracts.optimismPortal)));
         vm.deal(alice, 11 ether);
         vm.prank(alice, alice);
         portal.depositTransaction{value: 1 ether}(alice, 1 ether, 100_000, false, "");
 
         vm.chainId(33);
-        implementation = deployCode("OptimismPortal2.sol:OptimismPortal2", abi.encode(portal.proofMaturityDelaySeconds()));
+        implementation = deployCode("RSKOptimismPortal2.sol:RSKOptimismPortal2", abi.encode(portal.proofMaturityDelaySeconds()));
     }
 
     function test_activateCeilingOnRunningPortal() public {
@@ -117,7 +117,7 @@ contract RSKDepositCeilingUpgrade_Test is RSKOPCTestBase {
         assertEq(address(chainContracts.ethLockbox).balance, 1 ether);
         vm.startPrank(alice, alice);
         portal.depositTransaction{value: 9 ether}(alice, 9 ether, 100_000, false, "");
-        vm.expectRevert(IOptimismPortal2.OptimismPortal_DepositCeilingExceeded.selector);
+        vm.expectRevert(IRSKOptimismPortal2.OptimismPortal_DepositCeilingExceeded.selector);
         portal.depositTransaction{value: 1}(alice, 1, 100_000, false, "");
         vm.stopPrank();
     }
@@ -127,13 +127,13 @@ contract RSKDepositCeilingUpgrade_Test is RSKOPCTestBase {
         chainContracts.proxyAdmin.upgrade(payable(address(portal)), implementation);
         assertEq(portal.nativeDepositCeiling(), 0);
         vm.prank(alice, alice);
-        vm.expectRevert(IOptimismPortal2.OptimismPortal_DepositCeilingExceeded.selector);
+        vm.expectRevert(IRSKOptimismPortal2.OptimismPortal_DepositCeilingExceeded.selector);
         portal.depositTransaction{value: 1}(alice, 1, 100_000, false, "");
 
         vm.expectRevert(IProxyAdminOwnedBase.ProxyAdminOwnedBase_NotProxyAdminOrProxyAdminOwner.selector);
         portal.raiseNativeDepositCeiling(10 ether);
         vm.startPrank(proxyAdminOwner);
-        vm.expectRevert(IOptimismPortal2.OptimismPortal_InvalidDepositCeiling.selector);
+        vm.expectRevert(IRSKOptimismPortal2.OptimismPortal_InvalidDepositCeiling.selector);
         portal.raiseNativeDepositCeiling(11 ether);
         portal.raiseNativeDepositCeiling(10 ether);
         vm.stopPrank();

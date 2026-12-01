@@ -4,6 +4,7 @@ pragma solidity 0.8.15;
 import { Script } from "forge-std/Script.sol";
 
 // Libraries
+import { Rootstock } from "src/libraries/Rootstock.sol";
 import { Chains } from "scripts/libraries/Chains.sol";
 import { Types } from "scripts/libraries/Types.sol";
 
@@ -344,7 +345,7 @@ contract DeployImplementations is Script {
         uint256 proofMaturityDelaySeconds = _input.proofMaturityDelaySeconds;
         IOptimismPortal impl = IOptimismPortal(
             DeployUtils.createDeterministic({
-                _name: "OptimismPortal2",
+                _name: Rootstock.isL1(block.chainid) ? "RSKOptimismPortal2" : "OptimismPortal2",
                 _args: DeployUtils.encodeConstructor(
                     abi.encodeCall(IOptimismPortal.__constructor__, (proofMaturityDelaySeconds))
                 ),
