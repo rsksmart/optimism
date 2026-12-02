@@ -3,7 +3,11 @@
 # upstream source is reached through remappings into the optimism submodule.
 
 [profile.default]
-fs_permissions = [{ access = 'read', path = './forge-artifacts/' }]
+fs_permissions = [
+  { access = 'read', path = './forge-artifacts/' },
+  { access = 'read', path = '../../op-core/nuts/state/jovian_state.json' },
+  { access = 'read', path = '../../op-core/nuts/bundles/rootstock/' },
+]
 # Local source dir is named `contracts/` (not `src/`) so the `src/=...` remapping
 # below resolves into the upstream submodule rather than colliding with our
 # project root.

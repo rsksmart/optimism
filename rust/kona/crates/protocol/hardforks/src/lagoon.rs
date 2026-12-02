@@ -9,11 +9,12 @@ use alloc::{string::String, vec::Vec};
 use alloy_eips::eip2718::Encodable2718;
 use alloy_primitives::{Address, Bytes, TxKind, U256, address, keccak256};
 use kona_genesis::Predeploys;
-use op_alloy_consensus::{TxDeposit, UpgradeDepositSource};
+use op_alloy_consensus::{NutBundle, TxDeposit, UpgradeDepositSource};
 
 use crate::Hardfork;
 
 include!(concat!(env!("OUT_DIR"), "/interop_nut_bundle.rs"));
+include!(concat!(env!("OUT_DIR"), "/rootstock_lagoon_nut_bundle.rs"));
 
 /// The depositor account that may invoke `L1Block.setFeature`.
 /// Matches the per-fork constant used by ecotone/isthmus/jovian.
@@ -73,13 +74,6 @@ impl Lagoon {
         }
     }
 
-    /// Returns the JSON bundle deposit transactions that execute on every
-    /// Interop activation block, even for single-chain dependency sets.
-    fn bundle_deposits() -> Vec<TxDeposit> {
-        let bundle = interop_nut_bundle();
-        bundle.to_deposit_transactions().expect("Interop NUT bundle is invalid")
-    }
-
     /// Returns the gas the wrapper deposits occupy in the activation block. Summed from the
     /// deposits themselves, so the reservation cannot drift from what they actually cost.
     fn wrapper_gas() -> u64 {
@@ -88,7 +82,12 @@ impl Lagoon {
 
     /// Returns all deposit transactions for the Interop activation block.
     pub fn deposits(activate_interop_contracts: bool) -> Vec<TxDeposit> {
-        let bundle_deposits = Self::bundle_deposits();
+        Self::deposits_for_bundle(activate_interop_contracts, interop_nut_bundle())
+    }
+
+    fn deposits_for_bundle(activate_interop_contracts: bool, bundle: &NutBundle) -> Vec<TxDeposit> {
+        let bundle_deposits =
+            bundle.to_deposit_transactions().expect("Lagoon NUT bundle is invalid");
         let wrapper_count = if activate_interop_contracts { 2 } else { 0 };
         let mut deposits = Vec::with_capacity(wrapper_count + bundle_deposits.len());
         if activate_interop_contracts {
@@ -106,7 +105,25 @@ impl Lagoon {
         &self,
         activate_interop_contracts: bool,
     ) -> impl Iterator<Item = Bytes> + '_ {
-        Self::deposits(activate_interop_contracts).into_iter().map(|tx| {
+        Self::encode_deposits(Self::deposits(activate_interop_contracts))
+    }
+
+    /// Returns the activation deposits for the configured L1, including any interop wrappers.
+    pub fn txs_for_l1(
+        &self,
+        chain_id: u64,
+        activate_interop_contracts: bool,
+    ) -> impl Iterator<Item = Bytes> {
+        let bundle = if crate::is_rootstock_l1(chain_id) {
+            rootstock_lagoon_nut_bundle()
+        } else {
+            interop_nut_bundle()
+        };
+        Self::encode_deposits(Self::deposits_for_bundle(activate_interop_contracts, bundle))
+    }
+
+    fn encode_deposits(deposits: Vec<TxDeposit>) -> impl Iterator<Item = Bytes> {
+        deposits.into_iter().map(|tx| {
             let mut encoded = Vec::new();
             tx.encode_2718(&mut encoded);
             Bytes::from(encoded)

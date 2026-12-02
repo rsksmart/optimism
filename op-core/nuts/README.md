@@ -65,6 +65,14 @@ Requires `forge` for the provenance check (step 2).
 - **`check-nut-locks`** — Verifies all bundle hashes match their lock entries, all entries have a commit, every `*_nut_bundle.json` file has a corresponding lock entry, and each locked fork has a committed pre-fork state (`op-core/nuts/state/<fork>_state.json`). Runs in CI on every PR.
 - **`check-nut-prefork-states`** — Regenerates every committed non-seed `op-core/nuts/state/<fork>_state.json` file and fails if any committed state snapshot drifts.
 
+## Rootstock withdrawal caps
+
+At Karst and Lagoon, op-node and Kona select the bundles in `bundles/rootstock/` for Rootstock L1 chain IDs 30, 31 and 33. Each uses the upstream transactions and gas limits except for the calldata that deploys the upgrade manager and calls it. Both locked forks target the stock 1.2.0 message passer. The Rootstock manager keeps the installed native RBTC passer when it exposes the daily budget getter, including when its owner permanently disabled that budget. Other predeploys follow the upstream upgrade instructions.
+
+To reproduce the two bundles, run `python3 ops/scripts/rsk-cap-upgrades/generate.py` from the repository root with Python 3.12 or later, Foundry, the contracts submodules and both source commits from `fork_lock.toml` available locally. The generator verifies each original manager build against the locked bytecode before applying the Rootstock patch. The Go and Kona tests compare the encoded deposits against the same vectors in `bundles/rootstock/activation-hashes.json`.
+
+When either upstream bundle changes, review the new message passer for changes that the Rootstock contract must adopt. Regenerate the bundles and rerun the activation tests before updating the vectors.
+
 ## fork_lock.toml schema
 
 ```toml

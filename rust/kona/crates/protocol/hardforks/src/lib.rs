@@ -36,6 +36,10 @@ pub use jovian::Jovian;
 mod karst;
 pub use karst::Karst;
 
+fn is_rootstock_l1(chain_id: u64) -> bool {
+    matches!(chain_id, 30 | 31 | 33)
+}
+
 mod utils;
 pub(crate) use utils::upgrade_to_calldata;
 
