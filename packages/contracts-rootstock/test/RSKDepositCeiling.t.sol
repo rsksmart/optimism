@@ -2,6 +2,8 @@
 pragma solidity 0.8.15;
 
 import {IOptimismPortal2} from "interfaces/L1/IOptimismPortal2.sol";
+import {IOPContractsManagerUtils} from "interfaces/L1/opcm/IOPContractsManagerUtils.sol";
+import {IOPContractsManagerV2} from "interfaces/L1/opcm/IOPContractsManagerV2.sol";
 import {Types} from "src/libraries/Types.sol";
 import {IRSKOptimismPortal2} from "interfaces/L1/IRSKOptimismPortal2.sol";
 import {IProxyAdminOwnedBase} from "interfaces/universal/IProxyAdminOwnedBase.sol";
@@ -98,6 +100,23 @@ contract RSKDepositCeiling_Test is RSKOPCTestBase {
         assertEq(portal.remainingDepositCapacity(), 2 ether);
     }
 
+    function test_releaseManagerPreservesRaisedCeiling() public {
+        vm.prank(proxyAdminOwner);
+        portal.raiseNativeDepositCeiling(15 ether);
+        IOPContractsManagerV2.UpgradeInput memory input = IOPContractsManagerV2.UpgradeInput({
+            systemConfig: chainContracts.systemConfig,
+            disputeGameConfigs: fullConfig.disputeGameConfigs,
+            extraInstructions: new IOPContractsManagerUtils.ExtraInstruction[](0)
+        });
+        vm.etch(proxyAdminOwner, hex"00");
+        vm.prank(proxyAdminOwner, true);
+        (bool success, bytes memory reason) = address(implementationsOutput.opcmV2).delegatecall(
+            abi.encodeCall(IOPContractsManagerV2.upgrade, (input))
+        );
+        assertTrue(success, vm.toString(reason));
+        assertEq(portal.nativeDepositCeiling(), 15 ether);
+    }
+
     function test_retryFreesCapacityOnlyWhenTheMessengerPays() public {
         uint256 nonce = Encoding.encodeVersionedNonce(0, 1);
         address recipient = makeAddr("recipient");
@@ -172,5 +191,42 @@ contract RSKDepositCeilingUpgrade_Test is RSKOPCTestBase {
         portal.raiseNativeDepositCeiling(10 ether);
         vm.stopPrank();
         assertEq(portal.nativeDepositCeiling(), 10 ether);
+    }
+
+    function test_managerInitializesCeilingOnRunningPortal() public {
+        _upgradePortalWithManager();
+        assertEq(portal.nativeDepositCeiling(), 10 ether);
+        assertEq(portal.remainingDepositCapacity(), 9 ether);
+        vm.startPrank(alice, alice);
+        portal.depositTransaction{value: 9 ether}(alice, 9 ether, 100_000, false, "");
+        vm.expectRevert(IRSKOptimismPortal2.OptimismPortal_DepositCeilingExceeded.selector);
+        portal.depositTransaction{value: 1}(alice, 1, 100_000, false, "");
+        vm.stopPrank();
+    }
+
+    function test_managerPreservesRaisedCeiling() public {
+        _upgradePortalWithManager();
+        vm.prank(proxyAdminOwner);
+        portal.raiseNativeDepositCeiling(15 ether);
+        _upgradePortalWithManager();
+        assertEq(portal.nativeDepositCeiling(), 15 ether);
+        assertEq(portal.remainingDepositCapacity(), 14 ether);
+    }
+
+    function _upgradePortalWithManager() internal {
+        bytes memory initialize = abi.encodeCall(
+            IOptimismPortal2.initialize,
+            (chainContracts.systemConfig, chainContracts.anchorStateRegistry, chainContracts.ethLockbox)
+        );
+        // The manager delegates this upgrade step in the ProxyAdmin owner's context.
+        vm.etch(proxyAdminOwner, hex"00");
+        vm.prank(proxyAdminOwner, true);
+        (bool success, bytes memory reason) = address(implementationsOutput.opcmUtils).delegatecall(
+            abi.encodeCall(
+                IOPContractsManagerUtils.upgrade,
+                (chainContracts.proxyAdmin, address(portal), implementation, initialize, bytes32(0), 0)
+            )
+        );
+        assertTrue(success, vm.toString(reason));
     }
 }

@@ -292,15 +292,15 @@ contract OptimismPortal2 is Initializable, ResourceMetering, ReinitializableBase
         // initialization of the contract.
         if (l2Sender == address(0)) {
             l2Sender = Constants.DEFAULT_L2_SENDER;
-            _onFirstInitialization();
         }
+        _onPortalInitialized();
 
         // Initialize the ResourceMetering contract.
         __ResourceMetering_init();
     }
 
-    /// @notice Runs once when the portal proxy is first initialized.
-    function _onFirstInitialization() internal virtual { }
+    /// @notice Runs on both first initialization and manager upgrades.
+    function _onPortalInitialized() internal virtual { }
 
     /// @notice Checks a positive deposit before the portal sends its value to the lockbox.
     function _checkDeposit() internal view virtual { }

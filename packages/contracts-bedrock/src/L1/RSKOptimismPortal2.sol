@@ -51,9 +51,11 @@ contract RSKOptimismPortal2 is OptimismPortal2 {
         emit NativeDepositCeilingChanged(_ceiling);
     }
 
-    function _onFirstInitialization() internal override {
-        Storage.setUint(DEPOSIT_CAP_SLOT, LAUNCH_CEILING);
-        emit NativeDepositCeilingChanged(LAUNCH_CEILING);
+    function _onPortalInitialized() internal override {
+        if (nativeDepositCeiling() == 0) {
+            Storage.setUint(DEPOSIT_CAP_SLOT, LAUNCH_CEILING);
+            emit NativeDepositCeilingChanged(LAUNCH_CEILING);
+        }
     }
 
     function _checkDeposit() internal view override {
