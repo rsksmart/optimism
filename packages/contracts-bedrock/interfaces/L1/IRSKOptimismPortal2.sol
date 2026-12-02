@@ -9,5 +9,6 @@ interface IRSKOptimismPortal2 is IOptimismPortal2 {
     event NativeDepositCeilingChanged(uint256 ceiling);
 
     function nativeDepositCeiling() external view returns (uint256);
+    function remainingDepositCapacity() external view returns (uint256);
     function raiseNativeDepositCeiling(uint256 _ceiling) external;
 }

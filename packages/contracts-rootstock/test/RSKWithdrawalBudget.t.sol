@@ -73,4 +73,27 @@ contract RSKWithdrawalBudget_Test is Test {
         passer.raiseDailyWithdrawalBudget(2 ether);
         assertEq(passer.dailyWithdrawalBudget(), 2 ether);
     }
+
+    function test_remainingCapacityAtMidnightAndAfterBudgetChanges() public {
+        vm.mockCall(Predeploys.PROXY_ADMIN, abi.encodeCall(IProxyAdmin.owner, ()), abi.encode(alice));
+        vm.warp(2 days - 1);
+        vm.startPrank(alice);
+        passer.initiateWithdrawal{value: 1 ether}(alice, 100_000, "");
+        (uint256 remaining, uint256 budget) = passer.remainingWithdrawalCapacity();
+        assertEq(remaining, 0);
+        assertEq(budget, 1 ether);
+        passer.raiseDailyWithdrawalBudget(3 ether);
+        (remaining, budget) = passer.remainingWithdrawalCapacity();
+        assertEq(remaining, 2 ether);
+        assertEq(budget, 3 ether);
+        vm.warp(2 days);
+        (remaining, budget) = passer.remainingWithdrawalCapacity();
+        assertEq(remaining, 3 ether);
+        assertEq(budget, 3 ether);
+        passer.raiseDailyWithdrawalBudget(0);
+        (remaining, budget) = passer.remainingWithdrawalCapacity();
+        assertEq(remaining, 0);
+        assertEq(budget, 0);
+        vm.stopPrank();
+    }
 }

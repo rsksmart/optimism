@@ -64,6 +64,20 @@ contract RSKDepositCeiling_Test is RSKOPCTestBase {
         assertEq(portal.nativeDepositCeiling(), 12 ether);
     }
 
+    function test_remainingDepositCapacityReadsCustodyAndClampsSurplusToZero() public {
+        vm.deal(address(chainContracts.ethLockbox), 7 ether);
+        vm.deal(address(chainContracts.l1CrossDomainMessenger), 2 ether);
+        assertEq(portal.remainingDepositCapacity(), 1 ether);
+        vm.prank(alice, alice);
+        portal.depositTransaction{value: 1 ether}(alice, 1 ether, 100_000, false, "");
+        assertEq(portal.remainingDepositCapacity(), 0);
+        vm.deal(address(chainContracts.ethLockbox), 10 ether);
+        assertEq(portal.remainingDepositCapacity(), 0);
+        vm.prank(proxyAdminOwner);
+        portal.raiseNativeDepositCeiling(14 ether);
+        assertEq(portal.remainingDepositCapacity(), 2 ether);
+    }
+
     function test_retryFreesCapacityOnlyWhenTheMessengerPays() public {
         uint256 nonce = Encoding.encodeVersionedNonce(0, 1);
         address recipient = makeAddr("recipient");

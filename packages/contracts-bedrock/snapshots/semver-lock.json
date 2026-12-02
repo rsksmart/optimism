@@ -28,8 +28,8 @@
     "sourceCodeHash": "0xd9e6cb5720ce351b7d739fd0f7c741f35c68438ead6b095f088addd518d80fae"
   },
   "src/L1/RSKOptimismPortal2.sol:RSKOptimismPortal2": {
-    "initCodeHash": "0x83fe280d3133694c79e092e39343d475abe8f03a183ec86a83fd3e980ef96a02",
-    "sourceCodeHash": "0xcc143b2173cd15914cf0b3a2fb75179f10a801a89675235fc1c8f38374e6e747"
+    "initCodeHash": "0x8f24ff05e961f94bfbd88907b9936f470b626f0573a73b9e0a203cc9a3bb6a80",
+    "sourceCodeHash": "0xd4c536b4c403250b7f7a61ebe874a7908f7d7a5b2eb7c727c44d9e68726a0f17"
   },
   "src/L1/SuperchainConfig.sol:SuperchainConfig": {
     "initCodeHash": "0x54277894f57cf988465a397cda2840e2e70e5e362c146c3b201e366da1390c9f",
@@ -132,8 +132,8 @@
     "sourceCodeHash": "0x934698844664ca01b0898fc4fafd74d9685977dd141e71823c9ef7501cee505e"
   },
   "src/L2/RSKL2ToL1MessagePasser.sol:RSKL2ToL1MessagePasser": {
-    "initCodeHash": "0xd4040a52fa7f9deffbc21edb9ee138f266d8cb4dc7df1ffb972661a91b4f06dd",
-    "sourceCodeHash": "0xc1f4cd678961c2ea05719e97dfad33b27cc879ae824bc51649d164a7fac30a98"
+    "initCodeHash": "0xa7f2fbd99267d435fe0fe91e194a19bbed29b32429712ca870074ffa83d8ce9c",
+    "sourceCodeHash": "0x42d2335e5428edc5fe1e2bf07f1c37316aeea393977c373d1e55a1ca7ea7103b"
   },
   "src/L2/SequencerFeeVault.sol:SequencerFeeVault": {
     "initCodeHash": "0xf51c910e8b09a8884aa793a9ed1cf5828f007140eb50e38c02028f51333b8e4f",

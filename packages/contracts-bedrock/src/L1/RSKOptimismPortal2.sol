@@ -28,6 +28,13 @@ contract RSKOptimismPortal2 is OptimismPortal2 {
         return Storage.getUint(DEPOSIT_CAP_SLOT);
     }
 
+    /// @notice Additional native RBTC (in wei) that the portal can accept at this block.
+    function remainingDepositCapacity() public view returns (uint256) {
+        uint256 ceiling = nativeDepositCeiling();
+        uint256 held = address(ethLockbox).balance + systemConfig.l1CrossDomainMessenger().balance;
+        return held < ceiling ? ceiling - held : 0;
+    }
+
     /// @notice Activates the launch ceiling on upgrade or raises an active ceiling.
     function raiseNativeDepositCeiling(uint256 _ceiling) external {
         uint256 current = nativeDepositCeiling();
@@ -50,9 +57,6 @@ contract RSKOptimismPortal2 is OptimismPortal2 {
     }
 
     function _checkDeposit() internal view override {
-        uint256 ceiling = nativeDepositCeiling();
-        if (address(ethLockbox).balance + systemConfig.l1CrossDomainMessenger().balance + msg.value > ceiling) {
-            revert OptimismPortal_DepositCeilingExceeded();
-        }
+        if (msg.value > remainingDepositCapacity()) revert OptimismPortal_DepositCeilingExceeded();
     }
 }

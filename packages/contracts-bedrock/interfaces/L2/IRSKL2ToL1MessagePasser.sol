@@ -10,5 +10,6 @@ interface IRSKL2ToL1MessagePasser is IL2ToL1MessagePasser {
     event DailyWithdrawalBudgetChanged(uint256 budget);
 
     function dailyWithdrawalBudget() external view returns (uint256);
+    function remainingWithdrawalCapacity() external view returns (uint256 remaining, uint256 budget);
     function raiseDailyWithdrawalBudget(uint256 _budget) external;
 }

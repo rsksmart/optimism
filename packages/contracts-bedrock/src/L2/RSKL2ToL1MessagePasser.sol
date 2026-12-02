@@ -37,6 +37,14 @@ contract RSKL2ToL1MessagePasser is L2ToL1MessagePasser {
         return state.raisedBudget == 0 ? 1 ether : state.raisedBudget;
     }
 
+    /// @notice Remaining native RBTC (in wei) for this UTC day. Both values are zero when the budget is removed.
+    function remainingWithdrawalCapacity() public view returns (uint256 remaining, uint256 budget) {
+        budget = dailyWithdrawalBudget();
+        if (budget == 0) return (0, 0);
+        WithdrawalBudget storage state = _withdrawalBudgetStorage();
+        remaining = block.timestamp / 1 days == state.lastWithdrawalDay ? budget - state.acceptedOnDay : budget;
+    }
+
     /// @notice Raises the budget or removes it permanently. A raise preserves today's usage.
     function raiseDailyWithdrawalBudget(uint256 _budget) external {
         if (msg.sender != IProxyAdmin(Predeploys.PROXY_ADMIN).owner()) revert NotProxyAdminOwner();
@@ -50,14 +58,12 @@ contract RSKL2ToL1MessagePasser is L2ToL1MessagePasser {
 
     function initiateWithdrawal(address _target, uint256 _gasLimit, bytes memory _data) public payable override {
         if (msg.value != 0) {
-            uint256 budget = dailyWithdrawalBudget();
+            (uint256 remaining, uint256 budget) = remainingWithdrawalCapacity();
             if (budget != 0) {
+                if (msg.value > remaining) revert WithdrawalBudgetExceeded();
                 WithdrawalBudget storage state = _withdrawalBudgetStorage();
-                uint256 day = block.timestamp / 1 days;
-                uint256 total = (day == state.lastWithdrawalDay ? state.acceptedOnDay : 0) + msg.value;
-                if (total > budget) revert WithdrawalBudgetExceeded();
-                state.lastWithdrawalDay = day;
-                state.acceptedOnDay = total;
+                state.lastWithdrawalDay = block.timestamp / 1 days;
+                state.acceptedOnDay = budget - remaining + msg.value;
             }
         }
         super.initiateWithdrawal(_target, _gasLimit, _data);
