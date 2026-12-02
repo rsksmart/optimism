@@ -23,6 +23,7 @@ contract RSKL2ToL1MessagePasser is L2ToL1MessagePasser {
     error WithdrawalBudgetExceeded();
     error InvalidWithdrawalBudget();
     error NotProxyAdminOwner();
+    /// @notice Emitted after the owner changes the daily RBTC budget. A zero budget records permanent removal.
     event DailyWithdrawalBudgetChanged(uint256 budget);
 
     /// @custom:semver 1.3.0
@@ -30,7 +31,7 @@ contract RSKL2ToL1MessagePasser is L2ToL1MessagePasser {
         return "1.3.0";
     }
 
-    /// @notice Daily RBTC budget in wei. Zero means the upgrade controller has removed the cap.
+    /// @notice Daily RBTC budget in wei. Zero means the L2 ProxyAdmin owner has permanently removed the cap.
     function dailyWithdrawalBudget() public view returns (uint256) {
         WithdrawalBudget storage state = _withdrawalBudgetStorage();
         if (state.budgetRemoved) return 0;
@@ -45,7 +46,8 @@ contract RSKL2ToL1MessagePasser is L2ToL1MessagePasser {
         remaining = block.timestamp / 1 days == state.lastWithdrawalDay ? budget - state.acceptedOnDay : budget;
     }
 
-    /// @notice Raises the budget or removes it permanently. A raise preserves today's usage.
+    /// @notice The L2 ProxyAdmin owner can raise the budget or pass zero to remove it permanently.
+    /// @param _budget New daily budget in wei. A raise preserves today's usage.
     function raiseDailyWithdrawalBudget(uint256 _budget) external {
         if (msg.sender != IProxyAdmin(Predeploys.PROXY_ADMIN).owner()) revert NotProxyAdminOwner();
         uint256 current = dailyWithdrawalBudget();

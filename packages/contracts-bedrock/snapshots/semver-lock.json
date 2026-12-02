@@ -133,7 +133,7 @@
   },
   "src/L2/RSKL2ToL1MessagePasser.sol:RSKL2ToL1MessagePasser": {
     "initCodeHash": "0xa7f2fbd99267d435fe0fe91e194a19bbed29b32429712ca870074ffa83d8ce9c",
-    "sourceCodeHash": "0x42d2335e5428edc5fe1e2bf07f1c37316aeea393977c373d1e55a1ca7ea7103b"
+    "sourceCodeHash": "0x409029c5b406a188d674504776c471d73df004f216b36d18d965b816cb353b32"
   },
   "src/L2/SequencerFeeVault.sol:SequencerFeeVault": {
     "initCodeHash": "0xf51c910e8b09a8884aa793a9ed1cf5828f007140eb50e38c02028f51333b8e4f",

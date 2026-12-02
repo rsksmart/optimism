@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.15;
 
+import {IOptimismPortal2} from "interfaces/L1/IOptimismPortal2.sol";
+import {Types} from "src/libraries/Types.sol";
 import {IRSKOptimismPortal2} from "interfaces/L1/IRSKOptimismPortal2.sol";
 import {IProxyAdminOwnedBase} from "interfaces/universal/IProxyAdminOwnedBase.sol";
 import {Encoding} from "src/libraries/Encoding.sol";
@@ -36,6 +38,24 @@ contract RSKDepositCeiling_Test is RSKOPCTestBase {
         );
         portal.depositTransaction(alice, 1 ether, 100_000, false, "");
         vm.stopPrank();
+    }
+
+    function test_guardianPauseAndResumePreserveDepositCapacity() public {
+        vm.prank(alice, alice);
+        portal.depositTransaction{value: 10 ether}(alice, 10 ether, 100_000, false, "");
+        Types.WithdrawalTransaction memory withdrawal = Types.WithdrawalTransaction(0, alice, alice, 1 ether, 100_000, "");
+        address guardian = superchainConfig.guardian();
+        vm.prank(guardian);
+        superchainConfig.pause(address(0));
+        vm.expectRevert(IOptimismPortal2.OptimismPortal_CallPaused.selector);
+        portal.finalizeWithdrawalTransaction(withdrawal);
+        assertEq(portal.remainingDepositCapacity(), 0);
+
+        vm.prank(guardian);
+        superchainConfig.unpause(address(0));
+        vm.expectRevert(IOptimismPortal2.OptimismPortal_Unproven.selector);
+        portal.finalizeWithdrawalTransaction(withdrawal);
+        assertEq(portal.remainingDepositCapacity(), 0);
     }
 
     function test_lockboxAndMessengerBalancesCountIncludingSurplus() public {
