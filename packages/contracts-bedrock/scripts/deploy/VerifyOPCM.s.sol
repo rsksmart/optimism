@@ -1363,7 +1363,7 @@ contract VerifyOPCM is Script {
         }
 
         // OptimismPortal2: Verify PROOF_MATURITY_DELAY_SECONDS
-        if (LibString.eq(_target.name, fieldNameOverrides["optimismPortalImpl"])) {
+        if (LibString.eq(_target.name, "OptimismPortal2") || LibString.eq(_target.name, "RSKOptimismPortal2")) {
             success = _verifyPortalDelays(IOptimismPortal2(payable(_target.addr))) && success;
         }
 

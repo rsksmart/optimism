@@ -396,18 +396,18 @@ struct Input {
     address payable l1StandardBridgeProxy;             // from step 3
     address payable l1ERC721BridgeProxy;               // from step 3
     address opChainProxyAdminOwner;                    // your EOA
-    address sequencerFeeVaultRecipient;                // your EOA
+    address sequencerFeeVaultRecipient;                // your L2 EOA
     uint256 sequencerFeeVaultMinimumWithdrawalAmount;  // 10 ether
-    uint256 sequencerFeeVaultWithdrawalNetwork;        // 0
-    address baseFeeVaultRecipient;
-    uint256 baseFeeVaultMinimumWithdrawalAmount;
-    uint256 baseFeeVaultWithdrawalNetwork;
-    address l1FeeVaultRecipient;
-    uint256 l1FeeVaultMinimumWithdrawalAmount;
-    uint256 l1FeeVaultWithdrawalNetwork;
-    address operatorFeeVaultRecipient;
-    uint256 operatorFeeVaultMinimumWithdrawalAmount;
-    uint256 operatorFeeVaultWithdrawalNetwork;
+    uint256 sequencerFeeVaultWithdrawalNetwork;        // 1 (L2)
+    address baseFeeVaultRecipient;                     // your L2 EOA
+    uint256 baseFeeVaultMinimumWithdrawalAmount;       // 10 ether
+    uint256 baseFeeVaultWithdrawalNetwork;             // 1 (L2)
+    address l1FeeVaultRecipient;                       // your L2 EOA
+    uint256 l1FeeVaultMinimumWithdrawalAmount;         // 10 ether
+    uint256 l1FeeVaultWithdrawalNetwork;               // 1 (L2)
+    address operatorFeeVaultRecipient;                 // your L2 EOA
+    uint256 operatorFeeVaultMinimumWithdrawalAmount;   // 10 ether
+    uint256 operatorFeeVaultWithdrawalNetwork;         // 1 (L2)
     address governanceTokenOwner;
     uint256 fork;                                       // 7 = Jovian (the `Fork` enum
                                                         // in scripts/libraries/Config.sol)
@@ -434,6 +434,10 @@ release tags (`deployCrossL2Inbox` was removed, `useInterop` and
 If you regenerate this from a different release, re-grep `struct Input` in
 `scripts/L2Genesis.s.sol` and re-derive the tuple signature.
 
+The four fee vaults pay their full balance to an L2 recipient. Keep the
+withdrawal network at `1` (L2) while using the 10 RBTC minimum and the
+1 RBTC daily bridge budget. A payout on L1 would exceed the budget.
+
 Run **without** `--broadcast` (state dump runs locally):
 
 ```bash
@@ -441,7 +445,7 @@ cd optimism/packages/contracts-bedrock
 
 forge script scripts/L2GenesisDump.s.sol:L2GenesisDump \
   --sig 'runWithDump((uint256,uint256,address,address,address,address,address,uint256,uint256,address,uint256,uint256,address,uint256,uint256,address,uint256,uint256,address,uint256,bool,bool,bool,bool,string,string,uint256,address,bytes32),string)' \
-  "($L1_CHAIN_ID,$L2_CHAIN_ID,$L1_CROSS_DOMAIN_MESSENGER_PROXY,$L1_STANDARD_BRIDGE_PROXY,$L1_ERC721_BRIDGE_PROXY,$DEPLOYER,$DEPLOYER,10000000000000000000,0,$DEPLOYER,10000000000000000000,0,$DEPLOYER,10000000000000000000,0,$DEPLOYER,10000000000000000000,0,$DEPLOYER,7,false,true,false,false,\"\",\"\",0,$DEPLOYER,0x0000000000000000000000000000000000000000000000000000000000000000)" \
+  "($L1_CHAIN_ID,$L2_CHAIN_ID,$L1_CROSS_DOMAIN_MESSENGER_PROXY,$L1_STANDARD_BRIDGE_PROXY,$L1_ERC721_BRIDGE_PROXY,$DEPLOYER,$DEPLOYER,10000000000000000000,1,$DEPLOYER,10000000000000000000,1,$DEPLOYER,10000000000000000000,1,$DEPLOYER,10000000000000000000,1,$DEPLOYER,7,false,true,false,false,\"\",\"\",0,$DEPLOYER,0x0000000000000000000000000000000000000000000000000000000000000000)" \
   "$(pwd)/../../../l2-allocs.json" \
   -vvvv
 ```
