@@ -1,5 +1,6 @@
 """Build the Rootstock variants of the two frozen upgrade bundles from their locked sources."""
 
+import argparse
 import hashlib
 import io
 import json
@@ -27,11 +28,11 @@ def compile_manager(bedrock):
 
 
 def apply_calldata(salt, initcode):
-    address, _ = output("cast", "create2", "--salt", salt, "--init-code", initcode).split()
+    address = output("cast", "create2", "--salt", salt, "--init-code", initcode).split()[0]
     return output("cast", "calldata", "upgradePredeploys(address)", address)
 
 
-def generate(fork, lock, work):
+def generate(fork, lock, work, verify):
     source = (REPO / lock["bundle"]).read_bytes()
     if "sha256:" + hashlib.sha256(source).hexdigest() != lock["hash"]:
         raise ValueError(f"{fork}: upstream bundle differs from its lock")
@@ -60,11 +61,20 @@ def generate(fork, lock, work):
     upgrade["data"] = apply_calldata(salt, patched)
 
     dest = NUTS / "bundles/rootstock" / (fork + "_nut_bundle.json")
-    dest.write_text(json.dumps(bundle, indent=2) + "\n")
+    result = (json.dumps(bundle, indent=2) + "\n").encode()
+    if verify:
+        if dest.read_bytes() != result:
+            raise ValueError(f"{fork}: committed Rootstock bundle differs from regenerated output")
+        print(f"{fork}: Rootstock bundle matches regenerated output")
+    else:
+        dest.write_bytes(result)
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--verify", action="store_true", help="compare generated bundles without changing them")
+    args = parser.parse_args()
     locks = tomllib.loads((NUTS / "fork_lock.toml").read_text())
     for name in ("karst", "lagoon"):
         with tempfile.TemporaryDirectory() as workdir:
-            generate(name, locks[name], Path(workdir))
+            generate(name, locks[name], Path(workdir), args.verify)

@@ -58,6 +58,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       # 9 submodules live under packages/contracts-bedrock/lib
       # (`git submodule status packages/contracts-bedrock | wc -l` => 9), and
@@ -109,6 +110,9 @@ jobs:
       - name: Test contracts-rootstock
         working-directory: packages/contracts-rootstock
         run: forge test -vv
+
+      - name: Verify Rootstock upgrade bundles
+        run: python3 ops/scripts/rsk-cap-upgrades/generate.py --verify
 
       # This existing upstream test downloads six public Foundry release
       # archives. Retry only that live-network boundary; do not mask failures in

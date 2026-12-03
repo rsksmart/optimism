@@ -71,6 +71,8 @@ At Karst and Lagoon, op-node and Kona select the bundles in `bundles/rootstock/`
 
 To reproduce the two bundles, run `python3 ops/scripts/rsk-cap-upgrades/generate.py` from the repository root with Python 3.12 or later, Foundry, the contracts submodules and both source commits from `fork_lock.toml` available locally. The generator verifies each original manager build against the locked bytecode before applying the Rootstock patch. The Go and Kona tests compare the encoded deposits against the same vectors in `bundles/rootstock/activation-hashes.json`.
 
+Run `python3 ops/scripts/rsk-cap-upgrades/generate.py --verify` to regenerate both bundles and compare them byte for byte without changing the committed files. The Rootstock contracts CI job runs this check.
+
 When either upstream bundle changes, review the new message passer for changes that the Rootstock contract must adopt. Regenerate the bundles and rerun the activation tests before updating the vectors.
 
 ## fork_lock.toml schema
