@@ -9,6 +9,20 @@ import { Types } from "src/libraries/Types.sol";
 import { IFeeVault } from "interfaces/L2/IFeeVault.sol";
 import { IRSKL2ToL1MessagePasser } from "interfaces/L2/IRSKL2ToL1MessagePasser.sol";
 
+// Genesis loads these contracts by artifact name. Import them so Forge builds their bytecode.
+import { DeployerWhitelist } from "src/legacy/DeployerWhitelist.sol";
+import { GasPriceOracle } from "src/L2/GasPriceOracle.sol";
+import { L1Block } from "src/L2/L1Block.sol";
+import { L1BlockNumber } from "src/legacy/L1BlockNumber.sol";
+import { L2CrossDomainMessenger } from "src/L2/L2CrossDomainMessenger.sol";
+import { L2DevFeatureFlags } from "src/L2/L2DevFeatureFlags.sol";
+import { L2ERC721Bridge } from "src/L2/L2ERC721Bridge.sol";
+import { L2ProxyAdmin } from "src/L2/L2ProxyAdmin.sol";
+import { L2StandardBridge } from "src/L2/L2StandardBridge.sol";
+import { LegacyMessagePasser } from "src/legacy/LegacyMessagePasser.sol";
+import { OptimismMintableERC721Factory } from "src/L2/OptimismMintableERC721Factory.sol";
+import { WETH } from "src/L2/WETH.sol";
+
 contract RSKL2GenesisTest is Test {
     address internal owner;
     address internal feeRecipient;
@@ -27,7 +41,10 @@ contract RSKL2GenesisTest is Test {
         input.l1StandardBridgeProxy = payable(makeAddr("l1Bridge"));
         input.l1ERC721BridgeProxy = payable(makeAddr("l1ERC721Bridge"));
         input.fork = uint256(Fork.JOVIAN);
+        // Genesis writes the initial chain state outside a transaction.
+        vm.pauseGasMetering();
         new L2Genesis().run(input);
+        vm.resumeGasMetering();
     }
 
     function test_run_rootstockWithdrawalBudgetAtGenesis_succeeds() external {

@@ -15,8 +15,8 @@ src = 'contracts'
 script = 'script'
 out = 'forge-artifacts'
 
-# Match upstream's compiler so artifact ABIs / bytecode stay byte-identical.
-solc = '0.8.15'
+# Genesis loads Bedrock contracts built with Solidity 0.8.15, 0.8.19 and 0.8.25.
+auto_detect_solc = true
 optimizer = true
 # Upstream forces optimizer_runs=5000 on every OPCM file via compilation_restrictions
 # (see optimism/packages/contracts-bedrock/foundry.toml). Mirror it here so the
@@ -36,6 +36,7 @@ evm_version = 'cancun'
 remappings = [
   '@openzeppelin/contracts-upgradeable/=../contracts-bedrock/lib/openzeppelin-contracts-upgradeable/contracts',
   '@openzeppelin/contracts/=../contracts-bedrock/lib/openzeppelin-contracts/contracts',
+  'openzeppelin-contracts/=../contracts-bedrock/lib/openzeppelin-contracts',
   '@openzeppelin/contracts-v5/=../contracts-bedrock/lib/openzeppelin-contracts-v5/contracts',
   '@rari-capital/solmate/=../contracts-bedrock/lib/solmate',
   '@lib-keccak/=../contracts-bedrock/lib/lib-keccak/contracts/lib',
@@ -47,6 +48,7 @@ remappings = [
   'kontrol-cheatcodes/=../contracts-bedrock/lib/kontrol-cheatcodes/src',
   'interfaces/=../contracts-bedrock/interfaces',
   'src/=../contracts-bedrock/src',
+  'test/mocks/=../contracts-bedrock/test/mocks',
   'scripts/=../contracts-bedrock/scripts',
 ]
 
