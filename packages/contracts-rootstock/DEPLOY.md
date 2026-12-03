@@ -83,7 +83,7 @@ extract the addresses you need to feed into the next step.
 | # | Script | Package | Tx count | Output |
 |---|---|---|---|---|
 | 1 | `DeploySuperchain.run` | contracts-bedrock | 5 | SuperchainConfig, SuperchainProxyAdmin |
-| 2 | `DeployImplementations.runWithBytes` | contracts-bedrock | 29 | All impls + `OPCMv2` |
+| 2 | `RSKDeployImplementations.runWithBytes` | contracts-bedrock | 29 | All impls + `OPCMv2` |
 | 3 | `RSKDeployOPChain.runSplit` | contracts-rootstock (this) | **8** | All proxies + dispute games |
 | 4 | `L2GenesisDump.runWithDump` (you write a wrapper) | contracts-bedrock | 0 (off-chain) | `l2-allocs.json` |
 
@@ -214,7 +214,9 @@ You'll need `superchainConfigProxy` and `superchainProxyAdmin` for step 2.
 
 ## Step 2 — Deploy Implementations
 
-**Script:** `optimism/packages/contracts-bedrock/scripts/deploy/DeployImplementations.s.sol:DeployImplementations`
+Use `scripts/deploy/RSKVerifyOPCM.s.sol:RSKVerifyOPCM` to verify these implementations. It checks the capped portal artifact.
+
+**Script:** `optimism/packages/contracts-bedrock/scripts/deploy/RSKDeployImplementations.s.sol:RSKDeployImplementations`
 **Function:** `runWithBytes(bytes)` — takes ABI-encoded `Input`:
 
 ```solidity
@@ -246,7 +248,7 @@ INPUT_BYTES=$(cast abi-encode \
   'f((uint256,uint256,uint256,uint256,uint256,uint256,bytes32,uint256,uint256,uint256,uint256,address,address,address,address,address))' \
   "(604800,126000,86400,604800,302400,8,0x0000000000000000000000000000000000000000000000000000000000000000,73,30,10800,302400,$SUPERCHAIN_CONFIG_PROXY,$SUPERCHAIN_PROXY_ADMIN,$DEPLOYER,$DEPLOYER,0x0000000000000000000000000000000000000000)")
 
-forge script scripts/deploy/DeployImplementations.s.sol:DeployImplementations \
+forge script scripts/deploy/RSKDeployImplementations.s.sol:RSKDeployImplementations \
   --sig 'runWithBytes(bytes)' "$INPUT_BYTES" \
   --rpc-url $L1_RPC --private-key $DEPLOYER_KEY \
   --broadcast --legacy --slow --gas-estimate-multiplier 110 \
@@ -260,7 +262,7 @@ release.
 
 ```bash
 export OPCM=$(jq -r '.transactions[] | select(.contractName == "OPContractsManagerV2") | .contractAddress' \
-  broadcast/DeployImplementations.s.sol/$L1_CHAIN_ID/run-latest.json | head -1)
+  broadcast/RSKDeployImplementations.s.sol/$L1_CHAIN_ID/run-latest.json | head -1)
 ```
 
 ---
@@ -374,9 +376,9 @@ state to disk. Wrap it in a one-shot script that calls
 // scripts/L2GenesisDump.s.sol
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.15;
-import { L2Genesis } from "scripts/L2Genesis.s.sol";
+import { RSKL2Genesis } from "scripts/RSKL2Genesis.s.sol";
 
-contract L2GenesisDump is L2Genesis {
+contract L2GenesisDump is RSKL2Genesis {
     function runWithDump(Input memory _input, string memory _outputPath) public {
         run(_input);
         vm.dumpState(_outputPath);

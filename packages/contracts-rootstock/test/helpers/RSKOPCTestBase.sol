@@ -3,6 +3,7 @@ pragma solidity 0.8.15;
 
 import {Test} from "forge-std/Test.sol";
 
+import {RSKDeployImplementations} from "scripts/deploy/RSKDeployImplementations.s.sol";
 import {DeployImplementations} from "scripts/deploy/DeployImplementations.s.sol";
 import {DeploySuperchain} from "scripts/deploy/DeploySuperchain.s.sol";
 import {StandardConstants} from "scripts/deploy/StandardConstants.sol";
@@ -90,9 +91,13 @@ abstract contract RSKOPCTestBase is Test {
     Duration internal clockExtension = Duration.wrap(3 hours);
     Duration internal maxClockDuration = Duration.wrap(3.5 days);
 
+    function implementationScript() internal virtual returns (DeployImplementations) {
+        return new RSKDeployImplementations();
+    }
+
     function setUp() public virtual {
         deploySuperchain = new DeploySuperchain();
-        deployImplementations = new DeployImplementations();
+        deployImplementations = implementationScript();
 
         DeploySuperchain.Output memory superchain = deploySuperchain.run(
             DeploySuperchain.Input({

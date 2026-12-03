@@ -3,6 +3,7 @@ pragma solidity 0.8.15;
 
 import { Test } from "forge-std/Test.sol";
 import { Fork } from "scripts/libraries/Config.sol";
+import { RSKL2Genesis } from "scripts/RSKL2Genesis.s.sol";
 import { L2Genesis } from "scripts/L2Genesis.s.sol";
 import { Predeploys } from "src/libraries/Predeploys.sol";
 import { Types } from "src/libraries/Types.sol";
@@ -13,6 +14,7 @@ import { IRSKL2ToL1MessagePasser } from "interfaces/L2/IRSKL2ToL1MessagePasser.s
 import { DeployerWhitelist } from "src/legacy/DeployerWhitelist.sol";
 import { GasPriceOracle } from "src/L2/GasPriceOracle.sol";
 import { L1Block } from "src/L2/L1Block.sol";
+import { L2ToL1MessagePasserCGT } from "src/L2/L2ToL1MessagePasserCGT.sol";
 import { L1BlockNumber } from "src/legacy/L1BlockNumber.sol";
 import { L2CrossDomainMessenger } from "src/L2/L2CrossDomainMessenger.sol";
 import { L2DevFeatureFlags } from "src/L2/L2DevFeatureFlags.sol";
@@ -23,6 +25,18 @@ import { LegacyMessagePasser } from "src/legacy/LegacyMessagePasser.sol";
 import { OptimismMintableERC721Factory } from "src/L2/OptimismMintableERC721Factory.sol";
 import { WETH } from "src/L2/WETH.sol";
 
+contract RSKL2GenesisHarness is RSKL2Genesis {
+    function setPasser(Input memory input) external {
+        setL2ToL1MessagePasser(input.useCustomGasToken);
+    }
+}
+
+contract StockL2GenesisHarness is L2Genesis {
+    function setNativePasser() external {
+        setL2ToL1MessagePasser(false);
+    }
+}
+
 contract RSKL2GenesisTest is Test {
     address internal owner;
     address internal feeRecipient;
@@ -31,7 +45,7 @@ contract RSKL2GenesisTest is Test {
         owner = makeAddr("proxyAdminOwner");
         feeRecipient = makeAddr("sequencerFeeRecipient");
         L2Genesis.Input memory input;
-        input.l1ChainID = 31;
+        input.l1ChainID = 31337;
         input.l2ChainID = 584;
         input.opChainProxyAdminOwner = owner;
         input.sequencerFeeVaultRecipient = feeRecipient;
@@ -43,7 +57,7 @@ contract RSKL2GenesisTest is Test {
         input.fork = uint256(Fork.JOVIAN);
         // Genesis writes the initial chain state outside a transaction.
         vm.pauseGasMetering();
-        new L2Genesis().run(input);
+        new RSKL2Genesis().run(input);
         vm.resumeGasMetering();
     }
 
@@ -60,6 +74,20 @@ contract RSKL2GenesisTest is Test {
         vm.prank(owner);
         passer.raiseDailyWithdrawalBudget(2 ether);
         assertEq(passer.dailyWithdrawalBudget(), 2 ether);
+    }
+
+    function test_stockGenesisSelectsStockPasser() external {
+        new StockL2GenesisHarness().setNativePasser();
+        address impl = Predeploys.predeployToCodeNamespace(Predeploys.L2_TO_L1_MESSAGE_PASSER);
+        assertEq(impl.code, vm.getDeployedCode("L2ToL1MessagePasser"));
+    }
+
+    function test_customGasTokenUsesItsMessagePasser() external {
+        L2Genesis.Input memory input;
+        input.useCustomGasToken = true;
+        new RSKL2GenesisHarness().setPasser(input);
+        address impl = Predeploys.predeployToCodeNamespace(Predeploys.L2_TO_L1_MESSAGE_PASSER);
+        assertEq(impl.code, vm.getDeployedCode("L2ToL1MessagePasserCGT"));
     }
 
     function test_withdraw_sequencerFeeVaultPaysTenRbtcOnL2_succeeds() external {

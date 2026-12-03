@@ -7,7 +7,6 @@ import { console2 as console } from "forge-std/console2.sol";
 import { stdJson } from "forge-std/StdJson.sol";
 
 // Libraries
-import { Rootstock } from "src/libraries/Rootstock.sol";
 import { Math } from "openzeppelin-contracts/contracts/utils/math/Math.sol";
 import { LibString } from "@solady/utils/LibString.sol";
 import { Process } from "scripts/libraries/Process.sol";
@@ -179,10 +178,9 @@ contract VerifyOPCM is Script {
     }
 
     /// @notice Populates override mappings.
-    function setUp() public {
+    function setUp() public virtual {
         // Overrides for situations where field names do not cleanly map to contract names.
-        fieldNameOverrides["optimismPortalImpl"] =
-            Rootstock.isL1(block.chainid) ? "RSKOptimismPortal2" : "OptimismPortal2";
+        fieldNameOverrides["optimismPortalImpl"] = "OptimismPortal2";
         fieldNameOverrides["mipsImpl"] = "MIPS64";
         fieldNameOverrides["ethLockboxImpl"] = "ETHLockbox";
         fieldNameOverrides["faultDisputeGameImpl"] = "FaultDisputeGame";

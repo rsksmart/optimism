@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.15;
 
+import {DeployImplementations} from "scripts/deploy/DeployImplementations.s.sol";
 import {IOptimismPortal2} from "interfaces/L1/IOptimismPortal2.sol";
 import {IOPContractsManagerUtils} from "interfaces/L1/opcm/IOPContractsManagerUtils.sol";
 import {IOPContractsManagerV2} from "interfaces/L1/opcm/IOPContractsManagerV2.sol";
@@ -174,20 +175,25 @@ contract RSKDepositCeiling_Test is RSKOPCTestBase {
 
 // Use the stock deployment path to start with an initialized portal and existing custody.
 contract RSKDepositCeilingUpgrade_Test is RSKOPCTestBase {
+    function implementationScript() internal override returns (DeployImplementations) {
+        return new DeployImplementations();
+    }
+
     IRSKOptimismPortal2 internal portal;
     address internal implementation;
     address internal alice = makeAddr("alice");
 
     function setUp() public override {
-        vm.chainId(31337);
+        vm.chainId(33);
         super.setUp();
         chainContracts = _runSplitter();
         portal = IRSKOptimismPortal2(payable(address(chainContracts.optimismPortal)));
+        (bool hasCap,) = address(portal).staticcall(abi.encodeCall(portal.nativeDepositCeiling, ()));
+        assertFalse(hasCap, "stock deployment installed a capped portal");
         vm.deal(alice, 11 ether);
         vm.prank(alice, alice);
         portal.depositTransaction{value: 1 ether}(alice, 1 ether, 100_000, false, "");
 
-        vm.chainId(33);
         implementation = deployCode("RSKOptimismPortal2.sol:RSKOptimismPortal2", abi.encode(portal.proofMaturityDelaySeconds()));
     }
 
