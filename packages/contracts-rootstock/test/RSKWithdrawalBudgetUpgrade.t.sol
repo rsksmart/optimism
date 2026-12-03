@@ -55,7 +55,7 @@ contract RSKWithdrawalBudgetUpgradeTest is Test {
         _activate("lagoon");
         _checkBudget(0.6 ether, 1 ether);
         passer.initiateWithdrawal{value: 0.6 ether}(address(this), 100_000, "");
-        vm.expectRevert(IRSKL2ToL1MessagePasser.WithdrawalBudgetExceeded.selector);
+        vm.expectRevert(IRSKL2ToL1MessagePasser.RSKL2ToL1MessagePasser_WithdrawalBudgetExceeded.selector);
         passer.initiateWithdrawal{value: 1}(address(this), 100_000, "");
     }
 

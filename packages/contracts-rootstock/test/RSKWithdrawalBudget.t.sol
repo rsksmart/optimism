@@ -29,7 +29,7 @@ contract RSKWithdrawalBudget_Test is Test {
         passer.initiateWithdrawal{value: 0.4 ether}(bob, 100_000, "");
         uint256 nonce = passer.messageNonce();
         bytes32 rejected = Hashing.hashWithdrawal(Types.WithdrawalTransaction(nonce, bob, bob, 1, 100_000, ""));
-        vm.expectRevert(RSKL2ToL1MessagePasser.WithdrawalBudgetExceeded.selector);
+        vm.expectRevert(RSKL2ToL1MessagePasser.RSKL2ToL1MessagePasser_WithdrawalBudgetExceeded.selector);
         vm.prank(bob);
         passer.initiateWithdrawal{value: 1}(bob, 100_000, "");
         assertEq(passer.messageNonce(), nonce);
@@ -48,17 +48,17 @@ contract RSKWithdrawalBudget_Test is Test {
         passer.initiateWithdrawal{value: 1 ether}(alice, 100_000, "");
         vm.prank(alice);
         passer.raiseDailyWithdrawalBudget(2 ether);
-        vm.expectRevert(RSKL2ToL1MessagePasser.WithdrawalBudgetExceeded.selector);
+        vm.expectRevert(RSKL2ToL1MessagePasser.RSKL2ToL1MessagePasser_WithdrawalBudgetExceeded.selector);
         vm.prank(alice);
         passer.initiateWithdrawal{value: 1 ether + 1}(alice, 100_000, "");
         vm.startPrank(alice);
         passer.initiateWithdrawal{value: 1 ether}(alice, 100_000, "");
-        vm.expectRevert(RSKL2ToL1MessagePasser.InvalidWithdrawalBudget.selector);
+        vm.expectRevert(RSKL2ToL1MessagePasser.RSKL2ToL1MessagePasser_InvalidWithdrawalBudget.selector);
         passer.raiseDailyWithdrawalBudget(1 ether);
         passer.raiseDailyWithdrawalBudget(0);
         assertEq(passer.dailyWithdrawalBudget(), 0);
         passer.initiateWithdrawal{value: 3 ether}(alice, 100_000, "");
-        vm.expectRevert(RSKL2ToL1MessagePasser.InvalidWithdrawalBudget.selector);
+        vm.expectRevert(RSKL2ToL1MessagePasser.RSKL2ToL1MessagePasser_InvalidWithdrawalBudget.selector);
         passer.raiseDailyWithdrawalBudget(1 ether);
         vm.stopPrank();
     }
@@ -67,7 +67,7 @@ contract RSKWithdrawalBudget_Test is Test {
         address controller = AddressAliasHelper.applyL1ToL2Alias(alice);
         vm.mockCall(Predeploys.PROXY_ADMIN, abi.encodeCall(IProxyAdmin.owner, ()), abi.encode(controller));
         vm.prank(alice);
-        vm.expectRevert(RSKL2ToL1MessagePasser.NotProxyAdminOwner.selector);
+        vm.expectRevert(RSKL2ToL1MessagePasser.RSKL2ToL1MessagePasser_NotProxyAdminOwner.selector);
         passer.raiseDailyWithdrawalBudget(2 ether);
         vm.prank(controller);
         passer.raiseDailyWithdrawalBudget(2 ether);

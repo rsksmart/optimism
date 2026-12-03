@@ -20,9 +20,9 @@ contract RSKL2ToL1MessagePasser is L2ToL1MessagePasser {
     bytes32 internal constant WITHDRAWAL_BUDGET_SLOT =
         0xf2fc45dc23cd5a6fd242f6a0723cc09c8bb892a2da07d736004256549071be00;
 
-    error WithdrawalBudgetExceeded();
-    error InvalidWithdrawalBudget();
-    error NotProxyAdminOwner();
+    error RSKL2ToL1MessagePasser_WithdrawalBudgetExceeded();
+    error RSKL2ToL1MessagePasser_InvalidWithdrawalBudget();
+    error RSKL2ToL1MessagePasser_NotProxyAdminOwner();
     /// @notice Emitted after the owner changes the daily RBTC budget. A zero budget records permanent removal.
     event DailyWithdrawalBudgetChanged(uint256 budget);
 
@@ -49,9 +49,9 @@ contract RSKL2ToL1MessagePasser is L2ToL1MessagePasser {
     /// @notice The L2 ProxyAdmin owner can raise the budget or pass zero to remove it permanently.
     /// @param _budget New daily budget in wei. A raise preserves today's usage.
     function raiseDailyWithdrawalBudget(uint256 _budget) external {
-        if (msg.sender != IProxyAdmin(Predeploys.PROXY_ADMIN).owner()) revert NotProxyAdminOwner();
+        if (msg.sender != IProxyAdmin(Predeploys.PROXY_ADMIN).owner()) revert RSKL2ToL1MessagePasser_NotProxyAdminOwner();
         uint256 current = dailyWithdrawalBudget();
-        if (current == 0 || (_budget != 0 && _budget <= current)) revert InvalidWithdrawalBudget();
+        if (current == 0 || (_budget != 0 && _budget <= current)) revert RSKL2ToL1MessagePasser_InvalidWithdrawalBudget();
         WithdrawalBudget storage state = _withdrawalBudgetStorage();
         state.raisedBudget = _budget;
         state.budgetRemoved = _budget == 0;
@@ -62,7 +62,7 @@ contract RSKL2ToL1MessagePasser is L2ToL1MessagePasser {
         if (msg.value != 0) {
             (uint256 remaining, uint256 budget) = remainingWithdrawalCapacity();
             if (budget != 0) {
-                if (msg.value > remaining) revert WithdrawalBudgetExceeded();
+                if (msg.value > remaining) revert RSKL2ToL1MessagePasser_WithdrawalBudgetExceeded();
                 WithdrawalBudget storage state = _withdrawalBudgetStorage();
                 state.lastWithdrawalDay = block.timestamp / 1 days;
                 state.acceptedOnDay = budget - remaining + msg.value;

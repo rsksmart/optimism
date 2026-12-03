@@ -212,17 +212,17 @@
   },
   {
     "inputs": [],
-    "name": "InvalidWithdrawalBudget",
+    "name": "RSKL2ToL1MessagePasser_InvalidWithdrawalBudget",
     "type": "error"
   },
   {
     "inputs": [],
-    "name": "NotProxyAdminOwner",
+    "name": "RSKL2ToL1MessagePasser_NotProxyAdminOwner",
     "type": "error"
   },
   {
     "inputs": [],
-    "name": "WithdrawalBudgetExceeded",
+    "name": "RSKL2ToL1MessagePasser_WithdrawalBudgetExceeded",
     "type": "error"
   }
 ]

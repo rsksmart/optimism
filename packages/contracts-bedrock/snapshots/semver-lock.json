@@ -132,8 +132,8 @@
     "sourceCodeHash": "0x934698844664ca01b0898fc4fafd74d9685977dd141e71823c9ef7501cee505e"
   },
   "src/L2/RSKL2ToL1MessagePasser.sol:RSKL2ToL1MessagePasser": {
-    "initCodeHash": "0xa7f2fbd99267d435fe0fe91e194a19bbed29b32429712ca870074ffa83d8ce9c",
-    "sourceCodeHash": "0x409029c5b406a188d674504776c471d73df004f216b36d18d965b816cb353b32"
+    "initCodeHash": "0xece9f1b72c09473adf8da93b89ede06c843eea44a023676c822b8e67cdd90e0d",
+    "sourceCodeHash": "0x9561431ed3d9170ed53e08a8cf6827190370296e1498cdd4ab1a21c230b39ba6"
   },
   "src/L2/SequencerFeeVault.sol:SequencerFeeVault": {
     "initCodeHash": "0xf51c910e8b09a8884aa793a9ed1cf5828f007140eb50e38c02028f51333b8e4f",

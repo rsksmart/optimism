@@ -4,9 +4,9 @@ pragma solidity ^0.8.0;
 import { IL2ToL1MessagePasser } from "interfaces/L2/IL2ToL1MessagePasser.sol";
 
 interface IRSKL2ToL1MessagePasser is IL2ToL1MessagePasser {
-    error WithdrawalBudgetExceeded();
-    error InvalidWithdrawalBudget();
-    error NotProxyAdminOwner();
+    error RSKL2ToL1MessagePasser_WithdrawalBudgetExceeded();
+    error RSKL2ToL1MessagePasser_InvalidWithdrawalBudget();
+    error RSKL2ToL1MessagePasser_NotProxyAdminOwner();
     /// @notice Emitted after the owner changes the daily RBTC budget. A zero budget records permanent removal.
     event DailyWithdrawalBudgetChanged(uint256 budget);
 
