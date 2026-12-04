@@ -181,4 +181,7 @@ jobs:
           persist-credentials: false
       - name: Test Kona upgrade selection
         working-directory: rust
+        env:
+          # Kona's batch-queue test can miss a trace event when tests run in parallel.
+          RUST_TEST_THREADS: "1"
         run: cargo test --locked -p kona-hardforks -p kona-derive
