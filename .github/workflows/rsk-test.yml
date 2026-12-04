@@ -130,10 +130,9 @@ jobs:
   # both, through op-program/host/kvstore, so do not read the skip as "no RSK
   # code here" (PAYROLLUP-132).
   #
-  # op-deployer bootstrap, manage, opcm, pipeline, verify and integration_test
-  # are EXCLUDED here and not run by rsk-contracts-test.yml either: they need
-  # forge-artifacts, so covering them means a Foundry-enabled job
-  # (PAYROLLUP-132).
+  # The full op-deployer bootstrap, manage, opcm, pipeline, verify and integration_test
+  # suites need forge-artifacts (PAYROLLUP-132). The pipeline script selection
+  # test below runs without artifacts or a Forge installation.
   #
   # For the same reason, the op-deployer root package's prepare/continue tests
   # that load forge-artifacts (artifacts.tzst, L2Genesis, MockSP1Verifier) are
@@ -159,6 +158,9 @@ jobs:
 
       - name: Sync superchain configs
         run: bash op-core/superchain/sync-superchain.sh
+
+      - name: Test deployer script selection
+        run: go test -run '^TestRSK_ScriptSelection$' ./op-deployer/pkg/deployer/pipeline
 
       - name: Test RSK-divergent and consumer trees
         run: |
