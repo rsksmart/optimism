@@ -3,7 +3,6 @@ package derive
 import (
 	"math/big"
 
-	"github.com/ethereum-optimism/optimism/op-node/rollup"
 	"github.com/ethereum-optimism/optimism/op-service/bigs"
 )
 
@@ -20,9 +19,11 @@ func isRootstockL1(id *big.Int) bool {
 	}
 }
 
-func useRootstockUpgradeBundle(cfg *rollup.Config) bool {
-	if cfg.UseRootstockUpgradeBundle != nil {
-		return cfg.UseRootstockUpgradeBundle(cfg.L1ChainID)
+// WithUpgradeBundleSelector installs the embedding node's L1 check on this builder.
+func WithUpgradeBundleSelector(selectBundle func(*big.Int) bool) AttributesBuilderOption {
+	return func(b *FetchingAttributesBuilder) {
+		if selectBundle != nil {
+			b.useRootstockBundle = selectBundle(b.rollupCfg.L1ChainID)
+		}
 	}
-	return isRootstockL1(cfg.L1ChainID)
 }

@@ -33,26 +33,34 @@ type SystemConfigL2Fetcher interface {
 
 // FetchingAttributesBuilder fetches inputs for the building of L2 payload attributes on the fly.
 type FetchingAttributesBuilder struct {
-	rollupCfg     *rollup.Config
-	l1ChainConfig *params.ChainConfig
-	depSet        DependencySet
-	l1            L1ReceiptsFetcher
-	l2            SystemConfigL2Fetcher
+	useRootstockBundle bool
+	rollupCfg          *rollup.Config
+	l1ChainConfig      *params.ChainConfig
+	depSet             DependencySet
+	l1                 L1ReceiptsFetcher
+	l2                 SystemConfigL2Fetcher
 	// whether to skip the L1 origin timestamp check - only for testing purposes
 	testSkipL1OriginCheck bool
 }
 
-func NewFetchingAttributesBuilder(rollupCfg *rollup.Config, l1ChainConfig *params.ChainConfig, depSet DependencySet, l1 L1ReceiptsFetcher, l2 SystemConfigL2Fetcher) *FetchingAttributesBuilder {
+type AttributesBuilderOption func(*FetchingAttributesBuilder)
+
+func NewFetchingAttributesBuilder(rollupCfg *rollup.Config, l1ChainConfig *params.ChainConfig, depSet DependencySet, l1 L1ReceiptsFetcher, l2 SystemConfigL2Fetcher, opts ...AttributesBuilderOption) *FetchingAttributesBuilder {
 	if rollupCfg.LagoonTime != nil && depSet == nil {
 		panic("FetchingAttributesBuilder requires a dependency set when Lagoon fork is scheduled")
 	}
-	return &FetchingAttributesBuilder{
-		rollupCfg:     rollupCfg,
-		l1ChainConfig: l1ChainConfig,
-		depSet:        depSet,
-		l1:            l1,
-		l2:            l2,
+	b := &FetchingAttributesBuilder{
+		useRootstockBundle: isRootstockL1(rollupCfg.L1ChainID),
+		rollupCfg:          rollupCfg,
+		l1ChainConfig:      l1ChainConfig,
+		depSet:             depSet,
+		l1:                 l1,
+		l2:                 l2,
 	}
+	for _, opt := range opts {
+		opt(b)
+	}
+	return b
 }
 
 // TestSkipL1OriginCheck skips the L1 origin timestamp check for testing purposes.
@@ -160,7 +168,7 @@ func (ba *FetchingAttributesBuilder) PreparePayloadAttributes(ctx context.Contex
 	// don't need to fit within the system tx gas limit.
 	var upgradeGas uint64
 	if ba.rollupCfg.IsL2CMActivationBlock(nextL2Time) {
-		nutTxs, nutGas, err := upgradeTransactions(forks.Karst, useRootstockUpgradeBundle(ba.rollupCfg))
+		nutTxs, nutGas, err := upgradeTransactions(forks.Karst, ba.useRootstockBundle)
 		if err != nil {
 			return nil, NewCriticalError(fmt.Errorf("failed to build karst network upgrade txs: %w", err))
 		}
@@ -174,7 +182,7 @@ func (ba *FetchingAttributesBuilder) PreparePayloadAttributes(ctx context.Contex
 		// they additionally require the interop feature, and a multi-chain dependency set, which is
 		// what signals the L2ContractsManager to activate the Interop-gated contracts.
 		activateInteropContracts := ba.rollupCfg.IsInterop(nextL2Time) && len(ba.depSet.Chains()) > 1
-		lagoonTxs, lagoonGas, err := lagoonActivationUpgradeTransactions(activateInteropContracts, useRootstockUpgradeBundle(ba.rollupCfg))
+		lagoonTxs, lagoonGas, err := lagoonActivationUpgradeTransactions(activateInteropContracts, ba.useRootstockBundle)
 		if err != nil {
 			return nil, NewCriticalError(err)
 		}
