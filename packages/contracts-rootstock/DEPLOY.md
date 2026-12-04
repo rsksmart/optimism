@@ -4,10 +4,12 @@ This guide walks through deploying the OP Stack L1 contracts to a Rootstock
 (RSK) L1 using **only `forge` and `cast`**, from inside the `optimism` fork.
 No external Go tooling, no upstream `op-deployer`, no parent rollup repository.
 
-Capped deployments require Rootstock L1 chain ID 30, 31, or 33. A deployment
-on a custom L1 chain ID can start with the withdrawal cap, but at Karst
-activation the stock upgrade bundle replaces the message passer and removes the
-daily withdrawal budget.
+L1 chain IDs 30, 31, and 33 select the Rootstock Karst upgrade bundle. A chain
+with a custom L1 ID can start with the withdrawal cap, but it selects the stock
+bundle at Karst. That bundle tries to downgrade the L2 message passer from
+`1.3.0` to `1.2.0`. The upgrade manager rejects the downgrade. The upgrade
+transaction reverts, and the withdrawal cap stays active. Before activating
+Karst on such a chain, configure a compatible upgrade bundle.
 
 If you'd rather have one binary do everything end-to-end (including the
 runtime `genesis.json` / `rollup.json` files this Forge-only path can't
