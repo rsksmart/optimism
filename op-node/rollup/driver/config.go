@@ -9,7 +9,7 @@ import (
 
 type Config struct {
 	// UseRootstockUpgradeBundle lets an embedding node supply its L1 network check.
-	// It must agree with the bundle rule used by independent proof clients.
+	// With no selector, the sequencer and verifier use stock bundles.
 	UseRootstockUpgradeBundle func(*big.Int) bool `json:"-"`
 
 	// VerifierConfDepth is the distance to keep from the L1 head when reading L1 data for L2 derivation.

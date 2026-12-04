@@ -67,7 +67,7 @@ Requires `forge` for the provenance check (step 2).
 
 ## Rootstock withdrawal caps
 
-At Karst and Lagoon, op-node selects the bundles in `bundles/rootstock/` for Rootstock L1 chain IDs 30, 31 and 33. Each uses the upstream transactions and gas limits except for the calldata that deploys the upgrade manager and calls it. Both locked forks target the stock 1.2.0 message passer. The Rootstock manager keeps the installed native RBTC passer when it exposes the daily budget getter, including when its owner permanently disabled that budget. Other predeploys follow the upstream upgrade instructions.
+At Karst and Lagoon, ROOTstack’s `oprsk-node` selects `bundles/rootstock/` through its L1 network check. Standalone `op-node` uses stock bundles on every L1 unless its caller supplies a selector. Each uses the upstream transactions and gas limits except for the calldata that deploys the upgrade manager and calls it. Both locked forks target the stock 1.2.0 message passer. The Rootstock manager keeps the installed native RBTC passer when it exposes the daily budget getter, including when its owner permanently disabled that budget. Other predeploys follow the upstream upgrade instructions.
 
 To reproduce the two bundles, run `python3 ops/scripts/rsk-cap-upgrades/generate.py` from the repository root with Python 3.12 or later, Foundry, the contracts submodules and both source commits from `fork_lock.toml` available locally. The generator verifies each original manager build against the locked bytecode before applying the Rootstock patch. The op-node tests compare the encoded deposits against the vectors in `bundles/rootstock/activation-hashes.json`.
 

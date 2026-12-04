@@ -50,12 +50,11 @@ func NewFetchingAttributesBuilder(rollupCfg *rollup.Config, l1ChainConfig *param
 		panic("FetchingAttributesBuilder requires a dependency set when Lagoon fork is scheduled")
 	}
 	b := &FetchingAttributesBuilder{
-		useRootstockBundle: isRootstockL1(rollupCfg.L1ChainID),
-		rollupCfg:          rollupCfg,
-		l1ChainConfig:      l1ChainConfig,
-		depSet:             depSet,
-		l1:                 l1,
-		l2:                 l2,
+		rollupCfg:     rollupCfg,
+		l1ChainConfig: l1ChainConfig,
+		depSet:        depSet,
+		l1:            l1,
+		l2:            l2,
 	}
 	for _, opt := range opts {
 		opt(b)

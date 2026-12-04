@@ -6,8 +6,8 @@ import { Predeploys } from "src/libraries/Predeploys.sol";
 import { DeployUtils } from "scripts/libraries/DeployUtils.sol";
 
 /// @notice Installs the capped L2 message passer at genesis.
-/// @dev L1 chain IDs 30, 31, and 33 select the Rootstock Karst bundle.
-/// On a custom L1 ID, the stock Karst upgrade reverts when it tries to
+/// @dev The node must select the Rootstock Karst bundle.
+/// The stock Karst upgrade reverts when it tries to
 /// downgrade the message passer. The withdrawal cap stays active.
 contract RSKL2Genesis is L2Genesis {
     function setNativeMessagePasser() internal override {
