@@ -76,13 +76,13 @@ contract RSKL2GenesisTest is Test {
         assertEq(passer.dailyWithdrawalBudget(), 2 ether);
     }
 
-    function test_stockGenesisSelectsStockPasser() external {
+    function test_run_stockGenesisSelectsStockPasser_succeeds() external {
         new StockL2GenesisHarness().setNativePasser();
         address impl = Predeploys.predeployToCodeNamespace(Predeploys.L2_TO_L1_MESSAGE_PASSER);
         assertEq(impl.code, vm.getDeployedCode("L2ToL1MessagePasser"));
     }
 
-    function test_customGasTokenUsesItsMessagePasser() external {
+    function test_run_customGasTokenSelectsMessagePasser_succeeds() external {
         L2Genesis.Input memory input;
         input.useCustomGasToken = true;
         new RSKL2GenesisHarness().setPasser(input);

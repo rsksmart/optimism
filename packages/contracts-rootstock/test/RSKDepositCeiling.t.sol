@@ -118,7 +118,7 @@ contract RSKDepositCeiling_Test is RSKOPCTestBase {
         assertEq(portal.nativeDepositCeiling(), 12 ether);
     }
 
-    function test_remainingDepositCapacityReadsCustodyAndClampsSurplusToZero() public {
+    function test_remainingDepositCapacity_readsCustodyAndClampsSurplus_succeeds() public {
         vm.deal(address(chainContracts.ethLockbox), 7 ether);
         vm.deal(address(chainContracts.l1CrossDomainMessenger), 2 ether);
         assertEq(portal.remainingDepositCapacity(), 1 ether);
@@ -132,7 +132,7 @@ contract RSKDepositCeiling_Test is RSKOPCTestBase {
         assertEq(portal.remainingDepositCapacity(), 2 ether);
     }
 
-    function test_releaseManagerPreservesRaisedCeiling() public {
+    function test_upgrade_raisedCeiling_succeeds() public {
         vm.prank(proxyAdminOwner);
         portal.raiseNativeDepositCeiling(15 ether);
         IOPContractsManagerV2.UpgradeInput memory input = IOPContractsManagerV2.UpgradeInput({
@@ -241,7 +241,7 @@ contract RSKDepositCeilingUpgrade_Test is RSKOPCTestBase {
         vm.stopPrank();
     }
 
-    function test_managerPreservesRaisedCeiling() public {
+    function test_upgrade_preservesRaisedCeiling_succeeds() public {
         _upgradePortalWithManager();
         vm.prank(proxyAdminOwner);
         portal.raiseNativeDepositCeiling(15 ether);

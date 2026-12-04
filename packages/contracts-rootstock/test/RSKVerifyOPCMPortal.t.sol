@@ -18,7 +18,7 @@ contract StockVerifyOPCMHarness is VerifyOPCM {
 }
 
 contract RSKVerifyOPCMPortalTest is Test {
-    function test_portalSelectionDoesNotDependOnL1ChainId() public {
+    function test_verify_portalSelectionAcrossL1ChainIds_succeeds() public {
         assertEq(_portalOnChain(31), "RSKOptimismPortal2");
         StockVerifyOPCMHarness stock = new StockVerifyOPCMHarness();
         stock.setUp();
