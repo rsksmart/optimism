@@ -178,7 +178,7 @@ contract VerifyOPCM is Script {
     }
 
     /// @notice Populates override mappings.
-    function setUp() public {
+    function setUp() public virtual {
         // Overrides for situations where field names do not cleanly map to contract names.
         fieldNameOverrides["optimismPortalImpl"] = "OptimismPortal2";
         fieldNameOverrides["mipsImpl"] = "MIPS64";
@@ -1361,7 +1361,7 @@ contract VerifyOPCM is Script {
         }
 
         // OptimismPortal2: Verify PROOF_MATURITY_DELAY_SECONDS
-        if (LibString.eq(_target.name, "OptimismPortal2")) {
+        if (LibString.eq(_target.name, "OptimismPortal2") || LibString.eq(_target.name, "RSKOptimismPortal2")) {
             success = _verifyPortalDelays(IOptimismPortal2(payable(_target.addr))) && success;
         }
 

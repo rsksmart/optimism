@@ -252,9 +252,9 @@ contract OptimismPortal2 is Initializable, ResourceMetering, ReinitializableBase
     error OptimismPortal_DisputeGameNotInvalidated();
 
     /// @notice Semantic version.
-    /// @custom:semver 5.11.0
+    /// @custom:semver 5.11.1
     function version() public pure virtual returns (string memory) {
-        return "5.11.0";
+        return "5.11.1";
     }
 
     /// @param _proofMaturityDelaySeconds The proof maturity delay in seconds.
@@ -293,10 +293,17 @@ contract OptimismPortal2 is Initializable, ResourceMetering, ReinitializableBase
         if (l2Sender == address(0)) {
             l2Sender = Constants.DEFAULT_L2_SENDER;
         }
+        _onPortalInitialized();
 
         // Initialize the ResourceMetering contract.
         __ResourceMetering_init();
     }
+
+    /// @notice Runs on both first initialization and manager upgrades.
+    function _onPortalInitialized() internal virtual { }
+
+    /// @notice Checks a positive deposit before the portal sends its value to the lockbox.
+    function _checkDeposit() internal view virtual { }
 
     /// @notice Getter for the current paused status.
     function paused() public view returns (bool) {
@@ -735,7 +742,10 @@ contract OptimismPortal2 is Initializable, ResourceMetering, ReinitializableBase
 
         // If using ETHLockbox, lock the ETH in the ETHLockbox.
         if (_isUsingLockbox()) {
-            if (msg.value > 0) ethLockbox.lockETH{ value: msg.value }();
+            if (msg.value > 0) {
+                _checkDeposit();
+                ethLockbox.lockETH{ value: msg.value }();
+            }
         }
 
         // Just to be safe, make sure that people specify address(0) as the target when doing

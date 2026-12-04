@@ -95,6 +95,10 @@ wherever they conflict.** Read this before acting on anything in those files.
   RSK-only backoff to a tiny adapter, a ~3-line diff from upstream instead of a
   full rewrite (PAYROLLUP-87).
 
+## Kona support
+
+Kona is not maintained or validated for Rootstock. Rootstack uses `oprsk-node` for derivation. Before using `kona-node` or `kona-client` on Rootstock, assess and implement the required RSK adaptations, including upgrade bundle selection and bridge caps, and test derivation against `oprsk-node`. See [PAYROLLUP-23](https://rsklabs.atlassian.net/browse/PAYROLLUP-23).
+
 ## Testing RSK changes
 
 Upstream tests only guard untouched behavior; some RSK branches even make an
@@ -134,11 +138,13 @@ Run a package's RSK tests with, e.g.:
 | `op-service/txmgr/cli.go` | pluggable `SignerFactoryFn` (signer + address from the hook; exclusive with key, mnemonic, remote signer) | `signer_rsk_test.go` |
 | `op-service/txmgr/metrics/tx_metrics.go` | nil-guarded fee gauges (nil base/blob fee) | `tx_metrics_rsk_test.go` |
 | `op-node/rollup/derive/l1_traversal.go` | reorg-aware receipt-fetch `NotFound` handling | `l1_traversal_rsk_test.go` |
+| `op-node/rollup/derive/attributes.go` | Rootstock Karst and Lagoon upgrade bundles keep the native withdrawal budget | `upgrade_transaction_rsk_test.go` |
 | `op-node/rollup/derive/l1_block_info.go` | nil L1 `BaseFee` ⇒ 0 (no panic) | `l1_block_info_rsk_test.go` |
 | `op-service/sources/{eth_client,receipts_rpc,types}.go` | pluggable block / header / receipts / tx-hash hooks | `eth_client_rsk_test.go` |
 | `op-service/sources/eth_client.go` | by-number / by-label accessors keep the RPC-reported hash (`HeaderBlockInfoTrusted`, RSKIP-92) | `eth_client_rsk_test.go` |
 | `op-deployer/pkg/deployer/broadcaster` | `TxMgrConfigHook` on `KeyedBroadcasterOpts` | `keyed_rsk_test.go` |
 | `op-deployer/pkg/deployer/forge` | `ExtraScriptOpts` on `Client` | `client_rsk_test.go` |
+| `op-deployer/pkg/deployer/pipeline` | `UseRootstockContracts` selects L1 deployment and L2 genesis scripts | `script_selection_rsk_test.go` |
 | `op-proposer/contracts/disputegamefactory.go` | `GameExists` factory-slot lookup (`games()`) | `disputegamefactory_rsk_test.go` |
 | `op-proposer/proposer/driver.go` | skip proposing when the factory slot is taken | `driver_rsk_test.go` |
 | `op-batcher/batcher/driver.go` | optional `DriverSetup.TxGasLimit` hook replaces upstream's Amsterdam-aware `maxFloorDataGas` (nil keeps it) | `driver_rsk_test.go` |

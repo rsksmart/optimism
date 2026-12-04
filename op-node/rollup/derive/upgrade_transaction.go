@@ -111,7 +111,7 @@ func (b *nutBundle) toDepositTransactions() ([]hexutil.Bytes, error) {
 
 // nutBundleForFork loads and parses the embedded NUT bundle for a fork,
 // returning an error for forks that have no bundle.
-func nutBundleForFork(fork forks.Name) (*nutBundle, error) {
+func nutBundleForFork(fork forks.Name, rootstock bool) (*nutBundle, error) {
 	var bundleJSON []byte
 	// bundleLabel is the concept-level identifier used to qualify intent
 	// strings (and therefore source hashes). It is decoupled from the fork
@@ -124,9 +124,15 @@ func nutBundleForFork(fork forks.Name) (*nutBundle, error) {
 	switch fork {
 	case forks.Karst:
 		bundleJSON = nuts.KarstNUTBundleJSON
+		if rootstock {
+			bundleJSON = nuts.RootstockKarstNUTBundleJSON
+		}
 		bundleLabel = forks.Karst
 	case forks.Lagoon:
 		bundleJSON = nuts.LagoonNUTBundleJSON
+		if rootstock {
+			bundleJSON = nuts.RootstockLagoonNUTBundleJSON
+		}
 		bundleLabel = "interop"
 	default:
 		return nil, fmt.Errorf("no NUT bundle for fork %s", fork)
@@ -147,7 +153,11 @@ func nutBundleForFork(fork forks.Name) (*nutBundle, error) {
 // getters report the same number, so no caller can reserve less than the system config
 // reconstructed from the activation block subtracts again. See UpgradeGas.
 func UpgradeTransactions(fork forks.Name) ([]hexutil.Bytes, uint64, error) {
-	bundle, err := nutBundleForFork(fork)
+	return upgradeTransactions(fork, false)
+}
+
+func upgradeTransactions(fork forks.Name, rootstock bool) ([]hexutil.Bytes, uint64, error) {
+	bundle, err := nutBundleForFork(fork, rootstock)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -170,7 +180,7 @@ func UpgradeTransactions(fork forks.Name) ([]hexutil.Bytes, uint64, error) {
 // and that path sees only the rollup config and a timestamp — never the dependency set. A
 // single-chain activation therefore carries the wrapper gas as unused headroom in that one block.
 func UpgradeGas(fork forks.Name) (uint64, error) {
-	bundle, err := nutBundleForFork(fork)
+	bundle, err := nutBundleForFork(fork, false)
 	if err != nil {
 		return 0, err
 	}

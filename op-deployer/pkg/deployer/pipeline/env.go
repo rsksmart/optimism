@@ -24,6 +24,9 @@ import (
 )
 
 type Env struct {
+	// UseRootstockContracts selects the Rootstock deployment and genesis scripts.
+	UseRootstockContracts bool
+
 	StateWriter  StateWriter
 	L1ScriptHost *script.Host
 	L1Client     *ethclient.Client

@@ -1,0 +1,18 @@
+--- a/packages/contracts-bedrock/src/L2/L2ContractsManager.sol
++++ b/packages/contracts-bedrock/src/L2/L2ContractsManager.sol
+@@ -411,5 +411,11 @@
+-        L2ContractsManagerUtils.upgradeTo(
+-            Predeploys.L2_TO_L1_MESSAGE_PASSER,
+-            _config.isCustomGasToken ? L2_TO_L1_MESSAGE_PASSER_CGT_IMPL : L2_TO_L1_MESSAGE_PASSER_IMPL
+-        );
++        // Both forks target the stock 1.2.0 passer. Keep the Rootstock implementation and its
++        // budget, including permanent removal, if the operator already installed it.
++        (bool hasBudget, bytes memory budget) =
++            Predeploys.L2_TO_L1_MESSAGE_PASSER.staticcall(abi.encodeWithSignature("dailyWithdrawalBudget()"));
++        if (_config.isCustomGasToken || !hasBudget || budget.length != 32) {
++            L2ContractsManagerUtils.upgradeTo(
++                Predeploys.L2_TO_L1_MESSAGE_PASSER,
++                _config.isCustomGasToken ? L2_TO_L1_MESSAGE_PASSER_CGT_IMPL : L2_TO_L1_MESSAGE_PASSER_IMPL
++            );
++        }
+         L2ContractsManagerUtils.upgradeTo(Predeploys.PROXY_ADMIN, PROXY_ADMIN_IMPL);

@@ -3,6 +3,7 @@ pragma solidity 0.8.15;
 
 import {Test} from "forge-std/Test.sol";
 
+import {RSKDeployImplementations} from "scripts/deploy/RSKDeployImplementations.s.sol";
 import {DeployImplementations} from "scripts/deploy/DeployImplementations.s.sol";
 import {DeploySuperchain} from "scripts/deploy/DeploySuperchain.s.sol";
 import {StandardConstants} from "scripts/deploy/StandardConstants.sol";
@@ -35,6 +36,7 @@ import {L1ERC721Bridge} from "src/L1/L1ERC721Bridge.sol";
 import {L1StandardBridge} from "src/L1/L1StandardBridge.sol";
 import {OptimismMintableERC20Factory} from "src/universal/OptimismMintableERC20Factory.sol";
 import {OptimismPortal2} from "src/L1/OptimismPortal2.sol";
+import {RSKOptimismPortal2} from "src/L1/RSKOptimismPortal2.sol";
 import {ETHLockbox} from "src/L1/ETHLockbox.sol";
 import {DelayedWETH} from "src/dispute/DelayedWETH.sol";
 import {PreimageOracle} from "src/cannon/PreimageOracle.sol";
@@ -89,9 +91,13 @@ abstract contract RSKOPCTestBase is Test {
     Duration internal clockExtension = Duration.wrap(3 hours);
     Duration internal maxClockDuration = Duration.wrap(3.5 days);
 
+    function implementationScript() internal virtual returns (DeployImplementations) {
+        return new RSKDeployImplementations();
+    }
+
     function setUp() public virtual {
         deploySuperchain = new DeploySuperchain();
-        deployImplementations = new DeployImplementations();
+        deployImplementations = implementationScript();
 
         DeploySuperchain.Output memory superchain = deploySuperchain.run(
             DeploySuperchain.Input({

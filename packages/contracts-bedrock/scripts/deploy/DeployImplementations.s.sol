@@ -340,11 +340,15 @@ contract DeployImplementations is Script {
     // - FaultDisputeGame (not proxied)
     // - PermissionedDisputeGame (not proxied)
 
+    function portalImplementationName() internal pure virtual returns (string memory) {
+        return "OptimismPortal2";
+    }
+
     function deployOptimismPortalImpl(Input memory _input, Output memory _output) private {
         uint256 proofMaturityDelaySeconds = _input.proofMaturityDelaySeconds;
         IOptimismPortal impl = IOptimismPortal(
             DeployUtils.createDeterministic({
-                _name: "OptimismPortal2",
+                _name: portalImplementationName(),
                 _args: DeployUtils.encodeConstructor(
                     abi.encodeCall(IOptimismPortal.__constructor__, (proofMaturityDelaySeconds))
                 ),

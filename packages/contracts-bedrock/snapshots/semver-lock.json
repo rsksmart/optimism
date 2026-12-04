@@ -24,8 +24,12 @@
     "sourceCodeHash": "0x70755d81cd8051cda50c0edfb210dc0db6ec7e39fc5461c1f37b4246801e6325"
   },
   "src/L1/OptimismPortal2.sol:OptimismPortal2": {
-    "initCodeHash": "0xa25fdde3191a7f39db53d6bc12f69dc12d91270a0d7d4177f03c1cb706c93729",
-    "sourceCodeHash": "0x868a3e0359cb9745a4e7a9148da49588ca331541712794cecb7d8922c0232405"
+    "initCodeHash": "0x586975512777db3fdcf90bfee6fc56f1a419fe2a3b429a0590c6da9db827b860",
+    "sourceCodeHash": "0x2f87919a5756d0c65af57f85394f2324d189ff9e8b303a5647dbea3f753659b5"
+  },
+  "src/L1/RSKOptimismPortal2.sol:RSKOptimismPortal2": {
+    "initCodeHash": "0x0062c989fb71574d52268b122ee313d6ad5118215997016a092af8a5264377e5",
+    "sourceCodeHash": "0x97c4826f1e4f5aed9477cb6375bdffd994ba6afd555cbd7a452dea36d1ca0372"
   },
   "src/L1/SuperchainConfig.sol:SuperchainConfig": {
     "initCodeHash": "0x54277894f57cf988465a397cda2840e2e70e5e362c146c3b201e366da1390c9f",
@@ -126,6 +130,10 @@
   "src/L2/OptimismMintableERC721Factory.sol:OptimismMintableERC721Factory": {
     "initCodeHash": "0x50452b7514964a4c9cb75963ad5439d08d7b4e7908a41d555c9d380e17c85d55",
     "sourceCodeHash": "0x934698844664ca01b0898fc4fafd74d9685977dd141e71823c9ef7501cee505e"
+  },
+  "src/L2/RSKL2ToL1MessagePasser.sol:RSKL2ToL1MessagePasser": {
+    "initCodeHash": "0xece9f1b72c09473adf8da93b89ede06c843eea44a023676c822b8e67cdd90e0d",
+    "sourceCodeHash": "0x9561431ed3d9170ed53e08a8cf6827190370296e1498cdd4ab1a21c230b39ba6"
   },
   "src/L2/SequencerFeeVault.sol:SequencerFeeVault": {
     "initCodeHash": "0xf51c910e8b09a8884aa793a9ed1cf5828f007140eb50e38c02028f51333b8e4f",

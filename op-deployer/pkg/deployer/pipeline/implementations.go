@@ -138,7 +138,11 @@ func DeployImplementations(env *Env, intent *state.Intent, st *state.State) erro
 			L1RPCUrl:   env.L1RPCUrl,
 			PrivateKey: env.PrivateKey,
 		}
-		dio, err = opcm.DeployImplementationsViaForge(forgeEnv, input)
+		if env.UseRootstockContracts {
+			dio, err = opcm.DeployRSKImplementationsViaForge(forgeEnv, input)
+		} else {
+			dio, err = opcm.DeployImplementationsViaForge(forgeEnv, input)
+		}
 		if err != nil {
 			return err
 		}

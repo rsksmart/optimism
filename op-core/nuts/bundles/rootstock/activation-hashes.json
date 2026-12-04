@@ -1,0 +1,10 @@
+{
+  "karst": {
+    "rootstock": "0x5ac96de4d4f9cbe748bfda733df34a06abaa0b9dd96cfb03af66e749d7606a13",
+    "stock": "0x2f47d1bd06afb3ebf55140cc3e21eb064ede47f4c1c0f4be80469a4ed5c325cb"
+  },
+  "lagoon": {
+    "rootstock": "0x2ebf2def6edad192f6a6868fe3c4c80d104937cd7afb56ca8014c2165741a952",
+    "stock": "0x240058c9227f439e778bedcc17ff999ddbf2517327af0f8c11cab1d980277d44"
+  }
+}

@@ -38,7 +38,11 @@ var (
 // The gas covers the wrappers either way, so that the amount is independent of the dependency set.
 // See UpgradeGas.
 func LagoonActivationUpgradeTransactions(activateInteropContracts bool) ([]hexutil.Bytes, uint64, error) {
-	bundleTxs, gas, err := UpgradeTransactions(forks.Lagoon)
+	return lagoonActivationUpgradeTransactions(activateInteropContracts, false)
+}
+
+func lagoonActivationUpgradeTransactions(activateInteropContracts, rootstock bool) ([]hexutil.Bytes, uint64, error) {
+	bundleTxs, gas, err := upgradeTransactions(forks.Lagoon, rootstock)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to load Lagoon NUT bundle: %w", err)
 	}

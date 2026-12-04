@@ -44,3 +44,7 @@ type L2GenesisScript script.DeployScriptWithoutOutput[L2GenesisInput]
 func NewL2GenesisScript(host *script.Host) (L2GenesisScript, error) {
 	return script.NewDeployScriptWithoutOutputFromFile[L2GenesisInput](host, "L2Genesis.s.sol", "L2Genesis")
 }
+
+func NewRSKL2GenesisScript(host *script.Host) (L2GenesisScript, error) {
+	return script.NewDeployScriptWithoutOutputFromFile[L2GenesisInput](host, "RSKL2Genesis.s.sol", "RSKL2Genesis")
+}

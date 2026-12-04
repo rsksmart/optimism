@@ -4,6 +4,13 @@ This guide walks through deploying the OP Stack L1 contracts to a Rootstock
 (RSK) L1 using **only `forge` and `cast`**, from inside the `optimism` fork.
 No external Go tooling, no upstream `op-deployer`, no parent rollup repository.
 
+L1 chain IDs 30, 31, and 33 select the Rootstock Karst upgrade bundle. A chain
+with a custom L1 ID can start with the withdrawal cap, but it selects the stock
+bundle at Karst. That bundle tries to downgrade the L2 message passer from
+`1.3.0` to `1.2.0`. The upgrade manager rejects the downgrade. The upgrade
+transaction reverts, and the withdrawal cap stays active. Before activating
+Karst on such a chain, configure a compatible upgrade bundle.
+
 If you'd rather have one binary do everything end-to-end (including the
 runtime `genesis.json` / `rollup.json` files this Forge-only path can't
 produce), use the RSK orchestrator that ships in this fork:
@@ -83,7 +90,7 @@ extract the addresses you need to feed into the next step.
 | # | Script | Package | Tx count | Output |
 |---|---|---|---|---|
 | 1 | `DeploySuperchain.run` | contracts-bedrock | 5 | SuperchainConfig, SuperchainProxyAdmin |
-| 2 | `DeployImplementations.runWithBytes` | contracts-bedrock | 29 | All impls + `OPCMv2` |
+| 2 | `RSKDeployImplementations.runWithBytes` | contracts-bedrock | 29 | All impls + `OPCMv2` |
 | 3 | `RSKDeployOPChain.runSplit` | contracts-rootstock (this) | **8** | All proxies + dispute games |
 | 4 | `L2GenesisDump.runWithDump` (you write a wrapper) | contracts-bedrock | 0 (off-chain) | `l2-allocs.json` |
 
@@ -214,7 +221,9 @@ You'll need `superchainConfigProxy` and `superchainProxyAdmin` for step 2.
 
 ## Step 2 — Deploy Implementations
 
-**Script:** `optimism/packages/contracts-bedrock/scripts/deploy/DeployImplementations.s.sol:DeployImplementations`
+Use `scripts/deploy/RSKVerifyOPCM.s.sol:RSKVerifyOPCM` to verify these implementations. It checks the capped portal artifact.
+
+**Script:** `optimism/packages/contracts-bedrock/scripts/deploy/RSKDeployImplementations.s.sol:RSKDeployImplementations`
 **Function:** `runWithBytes(bytes)` — takes ABI-encoded `Input`:
 
 ```solidity
@@ -246,7 +255,7 @@ INPUT_BYTES=$(cast abi-encode \
   'f((uint256,uint256,uint256,uint256,uint256,uint256,bytes32,uint256,uint256,uint256,uint256,address,address,address,address,address))' \
   "(604800,126000,86400,604800,302400,8,0x0000000000000000000000000000000000000000000000000000000000000000,73,30,10800,302400,$SUPERCHAIN_CONFIG_PROXY,$SUPERCHAIN_PROXY_ADMIN,$DEPLOYER,$DEPLOYER,0x0000000000000000000000000000000000000000)")
 
-forge script scripts/deploy/DeployImplementations.s.sol:DeployImplementations \
+forge script scripts/deploy/RSKDeployImplementations.s.sol:RSKDeployImplementations \
   --sig 'runWithBytes(bytes)' "$INPUT_BYTES" \
   --rpc-url $L1_RPC --private-key $DEPLOYER_KEY \
   --broadcast --legacy --slow --gas-estimate-multiplier 110 \
@@ -260,7 +269,7 @@ release.
 
 ```bash
 export OPCM=$(jq -r '.transactions[] | select(.contractName == "OPContractsManagerV2") | .contractAddress' \
-  broadcast/DeployImplementations.s.sol/$L1_CHAIN_ID/run-latest.json | head -1)
+  broadcast/RSKDeployImplementations.s.sol/$L1_CHAIN_ID/run-latest.json | head -1)
 ```
 
 ---
@@ -374,9 +383,9 @@ state to disk. Wrap it in a one-shot script that calls
 // scripts/L2GenesisDump.s.sol
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.15;
-import { L2Genesis } from "scripts/L2Genesis.s.sol";
+import { RSKL2Genesis } from "scripts/RSKL2Genesis.s.sol";
 
-contract L2GenesisDump is L2Genesis {
+contract L2GenesisDump is RSKL2Genesis {
     function runWithDump(Input memory _input, string memory _outputPath) public {
         run(_input);
         vm.dumpState(_outputPath);
@@ -396,18 +405,18 @@ struct Input {
     address payable l1StandardBridgeProxy;             // from step 3
     address payable l1ERC721BridgeProxy;               // from step 3
     address opChainProxyAdminOwner;                    // your EOA
-    address sequencerFeeVaultRecipient;                // your EOA
+    address sequencerFeeVaultRecipient;                // your L2 EOA
     uint256 sequencerFeeVaultMinimumWithdrawalAmount;  // 10 ether
-    uint256 sequencerFeeVaultWithdrawalNetwork;        // 0
-    address baseFeeVaultRecipient;
-    uint256 baseFeeVaultMinimumWithdrawalAmount;
-    uint256 baseFeeVaultWithdrawalNetwork;
-    address l1FeeVaultRecipient;
-    uint256 l1FeeVaultMinimumWithdrawalAmount;
-    uint256 l1FeeVaultWithdrawalNetwork;
-    address operatorFeeVaultRecipient;
-    uint256 operatorFeeVaultMinimumWithdrawalAmount;
-    uint256 operatorFeeVaultWithdrawalNetwork;
+    uint256 sequencerFeeVaultWithdrawalNetwork;        // 1 (L2)
+    address baseFeeVaultRecipient;                     // your L2 EOA
+    uint256 baseFeeVaultMinimumWithdrawalAmount;       // 10 ether
+    uint256 baseFeeVaultWithdrawalNetwork;             // 1 (L2)
+    address l1FeeVaultRecipient;                       // your L2 EOA
+    uint256 l1FeeVaultMinimumWithdrawalAmount;         // 10 ether
+    uint256 l1FeeVaultWithdrawalNetwork;               // 1 (L2)
+    address operatorFeeVaultRecipient;                 // your L2 EOA
+    uint256 operatorFeeVaultMinimumWithdrawalAmount;   // 10 ether
+    uint256 operatorFeeVaultWithdrawalNetwork;         // 1 (L2)
     address governanceTokenOwner;
     uint256 fork;                                       // 7 = Jovian (the `Fork` enum
                                                         // in scripts/libraries/Config.sol)
@@ -434,6 +443,10 @@ release tags (`deployCrossL2Inbox` was removed, `useInterop` and
 If you regenerate this from a different release, re-grep `struct Input` in
 `scripts/L2Genesis.s.sol` and re-derive the tuple signature.
 
+The four fee vaults pay their full balance to an L2 recipient. Keep the
+withdrawal network at `1` (L2) while using the 10 RBTC minimum and the
+1 RBTC daily bridge budget. A payout on L1 would exceed the budget.
+
 Run **without** `--broadcast` (state dump runs locally):
 
 ```bash
@@ -441,7 +454,7 @@ cd optimism/packages/contracts-bedrock
 
 forge script scripts/L2GenesisDump.s.sol:L2GenesisDump \
   --sig 'runWithDump((uint256,uint256,address,address,address,address,address,uint256,uint256,address,uint256,uint256,address,uint256,uint256,address,uint256,uint256,address,uint256,bool,bool,bool,bool,string,string,uint256,address,bytes32),string)' \
-  "($L1_CHAIN_ID,$L2_CHAIN_ID,$L1_CROSS_DOMAIN_MESSENGER_PROXY,$L1_STANDARD_BRIDGE_PROXY,$L1_ERC721_BRIDGE_PROXY,$DEPLOYER,$DEPLOYER,10000000000000000000,0,$DEPLOYER,10000000000000000000,0,$DEPLOYER,10000000000000000000,0,$DEPLOYER,10000000000000000000,0,$DEPLOYER,7,false,true,false,false,\"\",\"\",0,$DEPLOYER,0x0000000000000000000000000000000000000000000000000000000000000000)" \
+  "($L1_CHAIN_ID,$L2_CHAIN_ID,$L1_CROSS_DOMAIN_MESSENGER_PROXY,$L1_STANDARD_BRIDGE_PROXY,$L1_ERC721_BRIDGE_PROXY,$DEPLOYER,$DEPLOYER,10000000000000000000,1,$DEPLOYER,10000000000000000000,1,$DEPLOYER,10000000000000000000,1,$DEPLOYER,10000000000000000000,1,$DEPLOYER,7,false,true,false,false,\"\",\"\",0,$DEPLOYER,0x0000000000000000000000000000000000000000000000000000000000000000)" \
   "$(pwd)/../../../l2-allocs.json" \
   -vvvv
 ```

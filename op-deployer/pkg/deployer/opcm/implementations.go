@@ -69,9 +69,13 @@ func NewDeployImplementationsScript(host *script.Host) (DeployImplementationsScr
 }
 
 func NewDeployImplementationsForgeCaller(client *forge.Client) forge.ScriptCaller[DeployImplementationsInput, DeployImplementationsOutput] {
+	return newImplementationsCaller(client, "scripts/deploy/DeployImplementations.s.sol:DeployImplementations")
+}
+
+func newImplementationsCaller(client *forge.Client, target string) forge.ScriptCaller[DeployImplementationsInput, DeployImplementationsOutput] {
 	return forge.NewScriptCaller(
 		client,
-		"scripts/deploy/DeployImplementations.s.sol:DeployImplementations",
+		target,
 		"runWithBytes(bytes)",
 		&forge.BytesScriptEncoder[DeployImplementationsInput]{TypeName: "DeployImplementationsInput"},
 		&forge.BytesScriptDecoder[DeployImplementationsOutput]{TypeName: "DeployImplementationsOutput"},
@@ -80,11 +84,18 @@ func NewDeployImplementationsForgeCaller(client *forge.Client) forge.ScriptCalle
 
 // DeployImplementationsViaForge deploys implementation contracts using Forge
 func DeployImplementationsViaForge(env *ForgeEnv, input DeployImplementationsInput) (DeployImplementationsOutput, error) {
+	return deployImplementationsViaForge(env, input, NewDeployImplementationsForgeCaller(env.Client))
+}
+
+func DeployRSKImplementationsViaForge(env *ForgeEnv, input DeployImplementationsInput) (DeployImplementationsOutput, error) {
+	return deployImplementationsViaForge(env, input, newImplementationsCaller(env.Client, "scripts/deploy/RSKDeployImplementations.s.sol:RSKDeployImplementations"))
+}
+
+func deployImplementationsViaForge(env *ForgeEnv, input DeployImplementationsInput, forgeCaller forge.ScriptCaller[DeployImplementationsInput, DeployImplementationsOutput]) (DeployImplementationsOutput, error) {
 	var output DeployImplementationsOutput
 	if err := env.validate(true); err != nil {
 		return output, err
 	}
-	forgeCaller := NewDeployImplementationsForgeCaller(env.Client)
 	var err error
 	output, _, err = forgeCaller(env.Context, input, env.buildForgeOpts()...)
 	if err != nil {

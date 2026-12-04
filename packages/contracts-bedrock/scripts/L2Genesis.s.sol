@@ -433,8 +433,12 @@ contract L2Genesis is Script {
             address impl = Predeploys.predeployToCodeNamespace(Predeploys.L2_TO_L1_MESSAGE_PASSER);
             vm.etch(impl, DeployUtils.getDeployedCode(cname));
         } else {
-            _setImplementationCode(Predeploys.L2_TO_L1_MESSAGE_PASSER);
+            setNativeMessagePasser();
         }
+    }
+
+    function setNativeMessagePasser() internal virtual {
+        _setImplementationCode(Predeploys.L2_TO_L1_MESSAGE_PASSER);
     }
 
     /// @notice This predeploy is following the safety invariant #1.

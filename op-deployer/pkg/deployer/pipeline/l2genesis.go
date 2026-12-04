@@ -79,7 +79,11 @@ func GenerateL2Genesis(pEnv *Env, intent *state.Intent, bundle artifacts.Bundle,
 		return fmt.Errorf("failed to create L2 script host: %w", err)
 	}
 
-	script, err := opcm.NewL2GenesisScript(host)
+	load := opcm.NewL2GenesisScript
+	if pEnv.UseRootstockContracts {
+		load = opcm.NewRSKL2GenesisScript
+	}
+	script, err := load(host)
 	if err != nil {
 		return fmt.Errorf("failed to create L2Genesis script: %w", err)
 	}
