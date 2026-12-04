@@ -160,7 +160,7 @@ func (ba *FetchingAttributesBuilder) PreparePayloadAttributes(ctx context.Contex
 	// don't need to fit within the system tx gas limit.
 	var upgradeGas uint64
 	if ba.rollupCfg.IsL2CMActivationBlock(nextL2Time) {
-		nutTxs, nutGas, err := upgradeTransactions(forks.Karst, isRootstockL1(ba.rollupCfg.L1ChainID))
+		nutTxs, nutGas, err := upgradeTransactions(forks.Karst, useRootstockUpgradeBundle(ba.rollupCfg))
 		if err != nil {
 			return nil, NewCriticalError(fmt.Errorf("failed to build karst network upgrade txs: %w", err))
 		}
@@ -174,7 +174,7 @@ func (ba *FetchingAttributesBuilder) PreparePayloadAttributes(ctx context.Contex
 		// they additionally require the interop feature, and a multi-chain dependency set, which is
 		// what signals the L2ContractsManager to activate the Interop-gated contracts.
 		activateInteropContracts := ba.rollupCfg.IsInterop(nextL2Time) && len(ba.depSet.Chains()) > 1
-		lagoonTxs, lagoonGas, err := lagoonActivationUpgradeTransactions(activateInteropContracts, isRootstockL1(ba.rollupCfg.L1ChainID))
+		lagoonTxs, lagoonGas, err := lagoonActivationUpgradeTransactions(activateInteropContracts, useRootstockUpgradeBundle(ba.rollupCfg))
 		if err != nil {
 			return nil, NewCriticalError(err)
 		}

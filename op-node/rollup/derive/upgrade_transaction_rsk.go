@@ -3,6 +3,7 @@ package derive
 import (
 	"math/big"
 
+	"github.com/ethereum-optimism/optimism/op-node/rollup"
 	"github.com/ethereum-optimism/optimism/op-service/bigs"
 )
 
@@ -17,4 +18,11 @@ func isRootstockL1(id *big.Int) bool {
 	default:
 		return false
 	}
+}
+
+func useRootstockUpgradeBundle(cfg *rollup.Config) bool {
+	if cfg.UseRootstockUpgradeBundle != nil {
+		return cfg.UseRootstockUpgradeBundle(cfg.L1ChainID)
+	}
+	return isRootstockL1(cfg.L1ChainID)
 }

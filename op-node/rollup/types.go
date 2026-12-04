@@ -106,6 +106,9 @@ type Config struct {
 	ChannelTimeoutBedrock uint64 `json:"channel_timeout"`
 	// Required to verify L1 signatures
 	L1ChainID *big.Int `json:"l1_chain_id"`
+	// UseRootstockUpgradeBundle lets an embedding node supply its L1 network check.
+	// It must agree with the bundle rule used by independent proof clients.
+	UseRootstockUpgradeBundle func(*big.Int) bool `json:"-"`
 	// Required to identify the L2 network and create p2p signatures unique for this chain.
 	L2ChainID *big.Int `json:"l2_chain_id"`
 
