@@ -6,7 +6,7 @@ import (
 	"github.com/ethereum-optimism/optimism/op-service/bigs"
 )
 
-// These are the L1 chain IDs recognized by the Rootstock genesis contracts.
+// isRootstockL1 selects the Rootstock Karst and Lagoon upgrade bundles.
 func isRootstockL1(id *big.Int) bool {
 	if id == nil || !id.IsUint64() {
 		return false
