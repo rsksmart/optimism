@@ -49,9 +49,10 @@ func TestRSK_CapUpgradeActivation(t *testing.T) {
 	for _, fork := range []forks.Name{forks.Karst, forks.Lagoon} {
 		for _, chainID := range []int64{30, 31, 33, 1, 31337} {
 			cfg := &rollup.Config{BlockTime: 2, L1ChainID: big.NewInt(chainID), L2ChainID: big.NewInt(584)}
+			var selector func(*big.Int) bool
 			if chainID == 31337 {
 				// Use a test-only ID to distinguish the hook from the built-in selector.
-				cfg.UseRootstockUpgradeBundle = func(id *big.Int) bool { return id.Cmp(big.NewInt(31337)) == 0 }
+				selector = func(id *big.Int) bool { return id.Cmp(big.NewInt(31337)) == 0 }
 			}
 			activation := uint64(1000)
 			cfg.ActivateAtGenesis(forks.Prev(fork))
@@ -73,7 +74,7 @@ func TestRSK_CapUpgradeActivation(t *testing.T) {
 			l1.ExpectFetchReceipts(info.Hash(), info, nil, nil)
 			l2 := &testutils.MockL2Client{}
 			l2.ExpectSystemConfigByL2Hash(parent.Hash, eth.SystemConfig{}, nil)
-			builder := NewFetchingAttributesBuilder(cfg, params.MergedTestChainConfig, deps, l1, l2)
+			builder := NewFetchingAttributesBuilder(cfg, params.MergedTestChainConfig, deps, l1, l2, WithUpgradeBundleSelector(selector))
 			attrs, err := builder.PreparePayloadAttributes(t.Context(), parent, info.ID())
 			require.NoError(t, err)
 			txs, gas, err := upgradeTransactions(fork, chainID != 1)
