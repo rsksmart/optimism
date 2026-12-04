@@ -47,8 +47,12 @@ func TestRSK_CapUpgradeActivation(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(data, &vectors))
 	for _, fork := range []forks.Name{forks.Karst, forks.Lagoon} {
-		for _, chainID := range []int64{30, 31, 33, 1} {
+		for _, chainID := range []int64{30, 31, 33, 1, 31337} {
 			cfg := &rollup.Config{BlockTime: 2, L1ChainID: big.NewInt(chainID), L2ChainID: big.NewInt(584)}
+			if chainID == 31337 {
+				// Use a test-only ID to distinguish the hook from the built-in selector.
+				cfg.UseRootstockUpgradeBundle = func(id *big.Int) bool { return id.Cmp(big.NewInt(31337)) == 0 }
+			}
 			activation := uint64(1000)
 			cfg.ActivateAtGenesis(forks.Prev(fork))
 			if fork == forks.Karst {
