@@ -1,5 +1,12 @@
-# The fork checks the Go module, tests its RSK-specific packages and consumers,
-# and runs Kona's hardfork and derivation tests from the Rust workspace.
+# Go CI for the RSK fork: whole-module static checks, plus a scoped test suite
+# for RSK-divergent packages and consumer trees.
+#
+# Both jobs run on every PR to rsk/** (and on push to rsk/develop). They are
+# separate jobs so they run in parallel and neither hides the other's result;
+# the cost is a second checkout and compile on its own runner.
+#
+# The repo is a single Go module at the root, so every command below is one
+# invocation from the repo root.
 name: rsk-test
 
 on:
@@ -171,17 +178,3 @@ jobs:
             ./op-batcher/... \
             ./op-proposer/... \
             ./op-challenger/...
-
-  kona-upgrades:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
-      - name: Test Kona upgrade selection
-        working-directory: rust
-        env:
-          # Kona's batch-queue test can miss a trace event when tests run in parallel.
-          RUST_TEST_THREADS: "1"
-        run: cargo test --locked -p kona-hardforks -p kona-derive

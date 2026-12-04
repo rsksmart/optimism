@@ -192,8 +192,7 @@ where
         if self.rollup_cfg.is_karst_active(next_l2_time) &&
             !self.rollup_cfg.is_karst_active(l2_parent.block_info.timestamp)
         {
-            upgrade_transactions
-                .append(&mut Hardforks::KARST.txs_for_l1(self.rollup_cfg.l1_chain_id));
+            upgrade_transactions.append(&mut Hardforks::KARST.txs().collect());
             upgrade_gas += Hardforks::KARST.upgrade_gas();
         }
         if self.rollup_cfg.is_lagoon_active(next_l2_time) &&
@@ -213,9 +212,7 @@ where
             let activate_interop_contracts = self.rollup_cfg.is_interop_active(next_l2_time) &&
                 dependency_set.dependencies.len() > 1;
             upgrade_transactions.append(
-                &mut Hardforks::LAGOON
-                    .txs_for_l1(self.rollup_cfg.l1_chain_id, activate_interop_contracts)
-                    .collect(),
+                &mut Hardforks::LAGOON.txs_for_activation(activate_interop_contracts).collect(),
             );
             // The gas reservation does not vary with the dependency set, only the tx set does.
             // See Hardforks::LAGOON::upgrade_gas.
@@ -314,8 +311,6 @@ async fn derive_deposits(
 
 #[cfg(test)]
 mod tests {
-    include!("stateful_rsk_tests.rs");
-
     use super::*;
     use crate::{
         errors::ResetError,

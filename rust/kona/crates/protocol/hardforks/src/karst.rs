@@ -14,25 +14,6 @@ pub struct Karst;
 
 impl_hardfork_from_bundle!(Karst, karst_nut_bundle);
 
-include!(concat!(env!("OUT_DIR"), "/rootstock_karst_nut_bundle.rs"));
-
-#[derive(Debug)]
-struct RootstockKarst;
-
-impl_hardfork_from_bundle!(RootstockKarst, rootstock_karst_nut_bundle);
-
-impl Karst {
-    /// Returns the activation deposits for the configured L1.
-    pub fn txs_for_l1(&self, chain_id: u64) -> alloc::vec::Vec<alloy_primitives::Bytes> {
-        use crate::Hardfork;
-        if crate::is_rootstock_l1(chain_id) {
-            RootstockKarst.txs().collect()
-        } else {
-            self.txs().collect()
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

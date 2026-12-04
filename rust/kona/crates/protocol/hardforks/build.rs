@@ -16,11 +16,11 @@ mod build_helpers;
 use build_helpers::{capitalize, format_bundle, parse_bundle};
 
 /// Read the bundle JSON, generate Rust source, and write it to `out_dir`.
-fn generate(name: &str, label: &str, json_path: &PathBuf, out_dir: &str) -> Result<()> {
+fn generate(name: &str, json_path: &PathBuf, out_dir: &str) -> Result<()> {
     let json =
         fs::read_to_string(json_path).with_context(|| format!("read {}", json_path.display()))?;
     let bundle = parse_bundle(&json).with_context(|| format!("parse {}", json_path.display()))?;
-    let code = format_bundle(name, &capitalize(label), &bundle);
+    let code = format_bundle(name, &capitalize(name), &bundle);
     let out_path = PathBuf::from(out_dir).join(format!("{name}_nut_bundle.rs"));
     fs::write(&out_path, code).with_context(|| format!("write {}", out_path.display()))?;
     Ok(())
@@ -48,7 +48,7 @@ fn run() -> Result<()> {
 
     let karst_bundle = monorepo_root.join("op-core/nuts/bundles/karst_nut_bundle.json");
     println!("cargo::rerun-if-changed={}", karst_bundle.display());
-    generate("karst", "karst", &karst_bundle, &out_dir).context("generate karst bundle")?;
+    generate("karst", &karst_bundle, &out_dir).context("generate karst bundle")?;
 
     // The bundle file is named lagoon_nut_bundle.json (the fork was renamed
     // Interop → Lagoon). The `generate("interop", ...)` label is intentionally
@@ -58,14 +58,7 @@ fn run() -> Result<()> {
     // in op-node/rollup/derive/upgrade_transaction.go for the same reason.
     let lagoon_bundle = monorepo_root.join("op-core/nuts/bundles/lagoon_nut_bundle.json");
     println!("cargo::rerun-if-changed={}", lagoon_bundle.display());
-    generate("interop", "interop", &lagoon_bundle, &out_dir).context("generate interop bundle")?;
-
-    for (fork, label) in [("karst", "karst"), ("lagoon", "interop")] {
-        let path =
-            monorepo_root.join(format!("op-core/nuts/bundles/rootstock/{fork}_nut_bundle.json"));
-        println!("cargo::rerun-if-changed={}", path.display());
-        generate(&format!("rootstock_{fork}"), label, &path, &out_dir)?;
-    }
+    generate("interop", &lagoon_bundle, &out_dir).context("generate interop bundle")?;
 
     Ok(())
 }

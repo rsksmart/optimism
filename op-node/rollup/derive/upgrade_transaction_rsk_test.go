@@ -39,7 +39,6 @@ func TestRSK_CapUpgradeBundles(t *testing.T) {
 }
 
 func TestRSK_CapUpgradeActivation(t *testing.T) {
-	// op-node and Kona compare the entire encoded upgrade transaction list to the same vectors.
 	data, err := os.ReadFile("../../../op-core/nuts/bundles/rootstock/activation-hashes.json")
 	require.NoError(t, err)
 	var vectors map[forks.Name]struct {

@@ -95,6 +95,10 @@ wherever they conflict.** Read this before acting on anything in those files.
   RSK-only backoff to a tiny adapter, a ~3-line diff from upstream instead of a
   full rewrite (PAYROLLUP-87).
 
+## Kona support
+
+Kona is not maintained or validated for Rootstock. Rootstack uses `oprsk-node` for derivation. Before using `kona-node` or `kona-client` on Rootstock, assess and implement the required RSK adaptations, including upgrade bundle selection and bridge caps, and test derivation against `oprsk-node`. See [PAYROLLUP-23](https://rsklabs.atlassian.net/browse/PAYROLLUP-23).
+
 ## Testing RSK changes
 
 Upstream tests only guard untouched behavior; some RSK branches even make an
