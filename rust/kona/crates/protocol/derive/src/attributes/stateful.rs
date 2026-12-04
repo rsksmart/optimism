@@ -314,6 +314,8 @@ async fn derive_deposits(
 
 #[cfg(test)]
 mod tests {
+    include!("stateful_rsk_tests.rs");
+
     use super::*;
     use crate::{
         errors::ResetError,
