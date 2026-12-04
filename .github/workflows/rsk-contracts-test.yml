@@ -1,6 +1,6 @@
 # Foundry-enabled CI for the RSK Solidity carry-on.
 #
-# Two workloads need a real `forge` on PATH, so they share one runner:
+# Three workloads need a real `forge` on PATH, so they share one runner:
 #
 #   1. packages/contracts-rootstock — a standalone forge package (src =
 #      'contracts', out = 'forge-artifacts') whose remappings all resolve into
@@ -11,6 +11,9 @@
 #      deliberately excludes: "its tests invoke the `forge` binary (Foundry)
 #      and compile Solidity, so they need a Foundry-enabled runner. Add that as
 #      a separate job once this hermetic core is green." This is that job.
+#
+#   3. Rootstock upgrade bundle verification rebuilds L2ContractsManager for
+#      Karst and Lagoon from the commits pinned in op-core/nuts/fork_lock.toml.
 #
 # Foundry is pinned to 1.2.3, the version the repo already pins in two places:
 # mise.toml (forge/cast/anvil = "1.2.3", lines 49-51) and
@@ -58,7 +61,17 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-          fetch-depth: 0
+
+      - name: Fetch locked upgrade commits
+        shell: python
+        run: |
+          from pathlib import Path
+          import subprocess
+          import tomllib
+
+          locks = tomllib.loads(Path("op-core/nuts/fork_lock.toml").read_text())
+          commits = [locks[fork]["commit"] for fork in ("karst", "lagoon")]
+          subprocess.run(["git", "fetch", "--depth=1", "--no-tags", "origin", *commits], check=True)
 
       # 9 submodules live under packages/contracts-bedrock/lib
       # (`git submodule status packages/contracts-bedrock | wc -l` => 9), and
