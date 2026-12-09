@@ -63,7 +63,9 @@ func (b *rskNeverMinedBackend) publishStats() (sends, hashes int) {
 // TestRSK_SendTx_OneReceiptPollLoopPerHash re-publishes one tx that never
 // mines and asserts the TransactionReceipt rate stays at one call per
 // ReceiptQueryInterval for each distinct hash, however many times that hash
-// was re-published.
+// was re-published. The bound comes from the measured length of the sample
+// window, not the requested one, so a busy runner that oversleeps cannot fail
+// a correct single loop.
 func TestRSK_SendTx_OneReceiptPollLoopPerHash(t *testing.T) {
 	const (
 		receiptInterval = 10 * time.Millisecond
@@ -149,21 +151,26 @@ func TestRSK_SendTx_OneReceiptPollLoopPerHash(t *testing.T) {
 			}()
 
 			time.Sleep(warmup)
+			start := time.Now()
 			before := backend.receiptCalls.Load()
 			time.Sleep(window)
 			calls := backend.receiptCalls.Load() - before
+			elapsed := time.Since(start)
 			cancel()
 			require.ErrorIs(t, <-done, context.Canceled)
 
 			sends, hashes := backend.publishStats()
-			intervals := int64(window / receiptInterval)
-			t.Logf("publishes=%d distinct hashes=%d receipt calls=%d over %d intervals (%.1f per interval)",
-				sends, hashes, calls, intervals, float64(calls)/float64(intervals))
+			// The window spans at most this many ticks of one loop's ticker.
+			intervals := int64(elapsed/receiptInterval) + 1
+			t.Logf("publishes=%d distinct hashes=%d receipt calls=%d over %v (%d intervals, %.1f per interval)",
+				sends, hashes, calls, elapsed, intervals, float64(calls)/float64(intervals))
 
 			require.GreaterOrEqual(t, sends, 3, "the scenario must re-publish the tx")
 			require.Equal(t, 1, hashes, "every re-publish must reuse the hash")
-			// One loop polls at most once per tick, plus one tick buffered at
-			// each end of the window.
+			// waitMined polls only on a tick and a ticker holds at most one
+			// undelivered tick, so one loop polls at most once per tick in the
+			// window, plus two for ticks from before it: one already received
+			// whose poll had not started, and one still pending.
 			require.LessOrEqual(t, calls, int64(hashes)*(intervals+2),
 				"receipt polls must not grow with re-publishes of the same hash")
 		})
