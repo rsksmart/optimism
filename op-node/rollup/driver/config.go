@@ -1,12 +1,17 @@
 package driver
 
 import (
+	"math/big"
 	"time"
 
 	"github.com/ethereum-optimism/optimism/op-node/rollup/finality"
 )
 
 type Config struct {
+	// UseRootstockUpgradeBundle lets an embedding node supply its L1 network check.
+	// With no selector, the sequencer and verifier use stock bundles.
+	UseRootstockUpgradeBundle func(*big.Int) bool `json:"-"`
+
 	// VerifierConfDepth is the distance to keep from the L1 head when reading L1 data for L2 derivation.
 	VerifierConfDepth uint64 `json:"verifier_conf_depth"`
 
