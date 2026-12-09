@@ -1,8 +1,9 @@
-# Only trusted workflow code runs. Never check out PR code.
+# PR changes to this workflow require code owner review. Fork PRs have a
+# read-only token and cannot publish the required status.
 name: rsk-pr-checklist
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [rsk/**]
     types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft]
   merge_group:
@@ -37,15 +38,6 @@ jobs:
               context: 'PR checklist',
               target_url: `${process.env.GITHUB_SERVER_URL}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
             };
-
-            if (!queued && context.payload.pull_request.user.login === 'dependabot[bot]') {
-              await github.rest.repos.createCommitStatus({
-                ...status,
-                state: 'success',
-                description: 'Dependabot is exempt',
-              });
-              return;
-            }
 
             // Invalidate earlier success before any API reads or checklist evaluation.
             await github.rest.repos.createCommitStatus({
