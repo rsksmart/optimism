@@ -762,6 +762,9 @@ func (m *SimpleTxManager) sendTx(ctx context.Context, tx *types.Transaction) (*t
 	sendState := NewSendState(m.cfg.SafeAbortNonceTooLowCount, m.cfg.TxNotInMempoolTimeout)
 	retryCount := uint64(0)
 	receiptChan := make(chan *types.Receipt, 1)
+	// RSK: hashes with a waitForTx loop running. A loop only ends when ctx
+	// does, so re-publishing a hash must not start another one (PAYROLLUP-543).
+	polling := make(map[common.Hash]struct{})
 	bumpFeeTimeout := m.GetBumpFeeRetryTime()
 	bumpFeeTicker := time.NewTicker(bumpFeeTimeout)
 	defer bumpFeeTicker.Stop()
@@ -778,11 +781,15 @@ func (m *SimpleTxManager) sendTx(ctx context.Context, tx *types.Transaction) (*t
 			var err error
 			if tx, published, err = m.publishTx(ctx, tx, sendState); published {
 				retryCount = 0
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
-					m.waitForTx(ctx, tx, sendState, receiptChan)
-				}()
+				if _, ok := polling[tx.Hash()]; !ok {
+					polling[tx.Hash()] = struct{}{}
+					wg.Add(1)
+					// Pass tx so that each published version keeps its own waiter after a later fee bump.
+					go func(tx *types.Transaction) {
+						defer wg.Done()
+						m.waitForTx(ctx, tx, sendState, receiptChan)
+					}(tx)
+				}
 				rebroadcastInterval := m.GetRebroadcastInterval()
 				if rebroadcastInterval > 0 {
 					retryTicker = time.NewTicker(rebroadcastInterval)
