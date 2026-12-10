@@ -15,18 +15,14 @@
 #   3. Rootstock upgrade bundle verification rebuilds L2ContractsManager for
 #      Karst and Lagoon from the commits pinned in op-core/nuts/fork_lock.toml.
 #
-# A second job, contracts-bedrock-snapshots, checks the committed Bedrock
-# snapshots and semver lock on its own runner (see its comment).
-#
 # Foundry is pinned to 1.2.3, the version the repo already pins in two places:
 # mise.toml (forge/cast/anvil = "1.2.3") and
 # op-deployer/pkg/deployer/forge/version.json ("forge": "v1.2.3" + per-platform
 # release checksums). The Go tests compare `forge --version` against that
 # constant, so a different Foundry here silently changes which code path they
 # exercise (PATH binary vs. download), and would also change contracts-rootstock
-# artifacts. Moving Foundry means changing mise.toml, version.json and the
-# literal pin in contracts-rootstock below together. contracts-bedrock-snapshots
-# reads the pin from version.json and fails unless mise.toml agrees.
+# artifacts, and contracts-bedrock's snapshots and semver lock. Moving Foundry
+# means changing mise.toml, version.json and both jobs' pins below together.
 #
 # This workflow runs on every RSK PR so its job can safely be configured as a
 # required check. A required workflow skipped by path filters would otherwise
@@ -171,16 +167,17 @@ jobs:
   # same sources with contracts-rootstock's foundry.toml, whose optimizer
   # settings change the initCodeHash the semver lock records, so its artifacts
   # cannot stand in for this build.
-  contracts-bedrock-snapshots:
+  #
+  # The runner has no `just`, so the steps run the commands of the `source`
+  # phase in packages/contracts-bedrock/checks.yaml that this job mirrors.
+  contracts-bedrock:
     runs-on: ubuntu-24.04
     # A cold run compiles the Bedrock sources, the Go generators and checks,
-    # and one forge test. 30 leaves room for a cold Go cache.
+    # and one forge test. 30 leaves room for a cold Go build.
     timeout-minutes: 30
     steps:
       # check-semver-diff.sh diffs against the merge base with the PR's base
-      # branch, so it needs history. fetch-depth 0 with filter tree:0 fetches
-      # every branch's commits but no trees or blobs; git fetches the trees it
-      # reads on demand.
+      # branch, so it needs history; tree:0 keeps that to commits only.
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
@@ -192,54 +189,37 @@ jobs:
       - name: Check out contracts-bedrock submodules
         run: git submodule update --init --recursive --jobs 4 packages/contracts-bedrock
 
-      # Snapshots depend on the compiler output, so the job builds with the
-      # Foundry contributors install (mise.toml) and op-deployer enforces
-      # (version.json), and fails if those two disagree.
-      - name: Read the Foundry pin
-        id: foundry
-        run: |
-          set -euo pipefail
-          pin="$(jq -r .forge op-deployer/pkg/deployer/forge/version.json)"
-          mise="v$(sed -n 's/^forge = "\([0-9][0-9.]*\)"$/\1/p' mise.toml)"
-          if [ "$pin" != "$mise" ]; then
-            echo "::error::Foundry pins disagree: version.json has ${pin}, mise.toml has ${mise}"
-            exit 1
-          fi
-          echo "version=${pin}" >> "$GITHUB_OUTPUT"
-
+      # Same pin as contracts-rootstock (see the header).
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@b00af27efadbc7b4ca8b82abbd903b17cc874d2a # v1.9.0
         with:
-          version: ${{ steps.foundry.outputs.version }}
+          version: v1.2.3
           cache: false
 
       - name: Show forge version
-        env:
-          FOUNDRY_VERSION: ${{ steps.foundry.outputs.version }}
         run: |
           forge --version
-          want="${FOUNDRY_VERSION#v}"
-          forge --version | sed -n '1p' | grep -Eq "(^|[^0-9])${want//./\\.}([^0-9]|\$)" || {
-            echo "::error::expected Foundry ${want}"
+          forge --version | sed -n '1p' | grep -Eq '(^|[^0-9])1\.2\.3([^0-9]|$)' || {
+            echo "::error::expected Foundry 1.2.3 (see mise.toml and op-deployer/pkg/deployer/forge/version.json)"
             exit 1
           }
 
+      # No Go cache: this job only runs three small programs, and setup-go's
+      # key is shared with the jobs that build the whole module. Saving first,
+      # this job would leave them a near-empty cache.
       - uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
 
-      # The runner has no `just`, so these steps run the recipes' commands:
-      # this one is `just build-source`. The default profile, and no artifact
-      # cache: the generators read every file in forge-artifacts, and a stale
-      # one adds snapshots for contracts that no longer exist.
+      # checks.yaml's phase build, `just build-source`, with the default
+      # profile. The checkout is fresh and nothing restores forge-artifacts,
+      # which matters: the generators read every file in it.
       - name: Build Bedrock sources
         working-directory: packages/contracts-bedrock
-        run: |
-          test ! -e forge-artifacts || { echo "::error::forge-artifacts already exists"; exit 1; }
-          forge build --skip "/**/test/**" --skip "/**/scripts/**"
+        run: forge build --skip "/**/test/**" --skip "/**/scripts/**"
 
-      # `just snapshots-no-build`: upstream's `snapshots` check in checks.yaml.
+      # checks.yaml's `snapshots` check.
       - name: Regenerate snapshots and semver lock
         id: regenerate
         working-directory: packages/contracts-bedrock
@@ -250,6 +230,8 @@ jobs:
       # The generator deletes and rewrites snapshots/abi and
       # snapshots/storageLayout, so a missing committed snapshot comes back as
       # an untracked file. git diff ignores untracked files; git status does not.
+      # check-semver-diff.sh also fails on a stale semver-lock.json; this step
+      # lists it with the snapshots, so one message names every file to commit.
       - name: Check committed snapshots match the build
         run: |
           set -euo pipefail
@@ -261,19 +243,17 @@ jobs:
           echo "::error::Committed Bedrock snapshots do not match the contracts built from this commit. Run 'just snapshots' in packages/contracts-bedrock and commit the result."
           echo "Files regeneration added (??), deleted (D) or changed (M):"
           echo "$changes"
-          git --no-pager diff --stat -- packages/contracts-bedrock/snapshots
           exit 1
 
-      # Upstream's semver-diff check: a contract whose lock entry changed must
-      # change its version. It resolves the base branch through
-      # scripts/ops/get-target-branch.sh. Runs even when the step above failed,
-      # so one run reports both kinds of failure.
+      # checks.yaml's `semver-diff` check: a contract whose lock entry changed
+      # must change its version. Runs even when the step above failed, so one
+      # run reports both kinds of failure.
       - name: Check changed contracts bumped their version
         if: ${{ !cancelled() && steps.regenerate.outcome == 'success' }}
         working-directory: packages/contracts-bedrock
         run: ./scripts/checks/check-semver-diff.sh
 
-      # Upstream's valid-semver check.
+      # checks.yaml's `valid-semver` check.
       - name: Check contract versions are valid semver
         if: ${{ !cancelled() && steps.regenerate.outcome == 'success' }}
         working-directory: packages/contracts-bedrock

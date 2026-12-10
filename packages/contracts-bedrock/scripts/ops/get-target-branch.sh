@@ -50,13 +50,11 @@ else
   TARGET_BRANCH="develop"
 fi
 
-# RSK: the fork's CI is GitHub Actions, which sets none of the CircleCI
-# variables above, so they fall through to `develop`, a stale upstream mirror.
-# A pull request names its base in GITHUB_BASE_REF; any other event compares
-# against the RSK trunk, as upstream's non-PR jobs compare against develop.
-if [ -n "${GITHUB_ACTIONS:-}" ]; then
-  TARGET_BRANCH="${GITHUB_BASE_REF:-rsk/develop}"
-fi
+# RSK: the fork has no CircleCI, so every run falls through to `develop`
+# above, a stale upstream mirror. A GitHub Actions pull request names its base
+# in GITHUB_BASE_REF; anything else, local runs included, compares against
+# the RSK trunk, as upstream's non-PR jobs compare against develop.
+TARGET_BRANCH="${GITHUB_BASE_REF:-rsk/develop}"
 
 echo "Resolved TARGET_BRANCH=$TARGET_BRANCH" >&2
 export TARGET_BRANCH
