@@ -171,11 +171,14 @@ the code.
   need the custom linter binary `just lint-go` builds: `.golangci.yaml`
   enables the `bigint` plugin, and a stock `golangci-lint` refuses the config
   outright.
-- A change under `packages/contracts-bedrock/src` must commit regenerated
-  snapshots and bump the changed contracts' versions (the
-  **`contracts-bedrock`** job in `rsk-contracts-test.yml`): run
-  `just snapshots` in `packages/contracts-bedrock` with the Foundry from
-  `mise.toml`, and commit.
+- A change to a Bedrock contract must commit regenerated snapshots and bump
+  the changed contracts' versions (the **`contracts-bedrock`** job in
+  `rsk-contracts-test.yml`): run `just snapshots` in
+  `packages/contracts-bedrock` with the Foundry from `mise.toml`, and commit.
+  That includes an upstream sync: `RSKOptimismPortal2` and
+  `RSKL2ToL1MessagePasser` inherit `OptimismPortal2` and
+  `L2ToL1MessagePasser`, so a sync that changes a parent changes the RSK
+  contract's bytecode and needs its version bumped too.
 - **Optional local pre-push hook** catches unformatted Go code before it even
   reaches that gate: `git config core.hooksPath .githooks` enables
   `.githooks/pre-push`, which runs `just fmt-check` (`golangci-lint fmt

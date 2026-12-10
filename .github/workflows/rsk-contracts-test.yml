@@ -24,8 +24,8 @@
 # artifacts, and contracts-bedrock's snapshots and semver lock. Moving Foundry
 # means changing mise.toml, version.json and both jobs' pins below together.
 #
-# This workflow runs on every RSK PR so its job can safely be configured as a
-# required check. A required workflow skipped by path filters would otherwise
+# This workflow runs on every RSK PR so its jobs can safely be configured as
+# required checks. A required workflow skipped by path filters would otherwise
 # remain pending and block unrelated PRs from merging.
 name: rsk-contracts-test
 
@@ -245,12 +245,22 @@ jobs:
           echo "$changes"
           exit 1
 
+      # The fork's base-branch override that the next step relies on.
+      - name: Test the base-branch resolution
+        working-directory: packages/contracts-bedrock
+        run: ./scripts/ops/get-target-branch_rsk_test.sh
+
       # checks.yaml's `semver-diff` check: a contract whose lock entry changed
-      # must change its version. Runs even when the step above failed, so one
-      # run reports both kinds of failure.
+      # must change its version, compared against the regenerated lock. Runs
+      # even when the snapshot check failed, so one run reports both kinds of
+      # failure. CI is cleared because the script's CI-only stale-lock guard
+      # would exit before the version check, and the snapshot check already
+      # reports a stale lock.
       - name: Check changed contracts bumped their version
         if: ${{ !cancelled() && steps.regenerate.outcome == 'success' }}
         working-directory: packages/contracts-bedrock
+        env:
+          CI: ""
         run: ./scripts/checks/check-semver-diff.sh
 
       # checks.yaml's `valid-semver` check.
