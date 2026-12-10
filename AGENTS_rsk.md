@@ -171,6 +171,15 @@ the code.
   need the custom linter binary `just lint-go` builds: `.golangci.yaml`
   enables the `bigint` plugin, and a stock `golangci-lint` refuses the config
   outright.
+- A change under `packages/contracts-bedrock/src` must commit its regenerated
+  snapshots: `rsk-contracts-test.yml`'s **`contracts-bedrock-snapshots`** job
+  rebuilds the ABI and storage-layout snapshots and `snapshots/semver-lock.json`
+  and fails on any difference, and fails a contract whose lock entry changed
+  without a version bump. Run `just snapshots` in `packages/contracts-bedrock`
+  with the Foundry from `mise.toml`, bump the changed contracts' versions, and
+  commit. The job resolves the base branch through
+  `scripts/ops/get-target-branch.sh`, which carries an RSK block for GitHub
+  Actions.
 - **Optional local pre-push hook** catches unformatted Go code before it even
   reaches that gate: `git config core.hooksPath .githooks` enables
   `.githooks/pre-push`, which runs `just fmt-check` (`golangci-lint fmt
