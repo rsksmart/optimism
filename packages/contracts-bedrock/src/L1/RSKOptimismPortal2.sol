@@ -18,9 +18,9 @@ contract RSKOptimismPortal2 is OptimismPortal2 {
 
     constructor(uint256 _proofMaturityDelaySeconds) OptimismPortal2(_proofMaturityDelaySeconds) { }
 
-    /// @custom:semver 5.11.1
+    /// @custom:semver 6.1.1
     function version() public pure override returns (string memory) {
-        return "5.11.1";
+        return "6.1.1";
     }
 
     /// @notice Maximum RBTC in the lockbox and L1 messenger after a deposit.
