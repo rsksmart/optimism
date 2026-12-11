@@ -11,28 +11,34 @@
 # upstream files the fork patches rather than directories it owns.
 name: rsk-pr-triager
 
-# pull_request_target so the workflow, the prompt and the path list are read from
-# the base branch. Under `pull_request` a PR could weaken the criteria it is
-# judged by. The hazard of this trigger is running PR code with a write token, so
-# keep it that way: do not add a `ref:` to the checkout below, and do not execute
-# anything from the PR's tree. The diff is read through the API on purpose.
+# pull_request, not pull_request_target. GitHub blocks pull_request_target on
+# public repositories by default, because it gives a fork's PR a write token.
 #
-# Weakening that takes a reviewed merge, not a PR: only the base branch's copy of
-# this file ever runs, and a PR touching it is flagged risk/high by the path list.
+# The cost is that this file, the path list and the prompt are the PR's own
+# copies, so a PR can change the criteria it is judged by. That is acceptable
+# because the labels gate nothing: no required check reads them, and
+# rsk-pr-checklist.yml does not read them either. A PR that edits the triager
+# still needs a code owner's approval like any other (see .github/CODEOWNERS),
+# and the change to the criteria is in the diff they review.
 on:
-  pull_request_target:
+  pull_request:
     branches: [rsk/**]
     # edited because a base-branch change replaces the whole diff without firing
-    # synchronize. ready_for_review is a safety net for a draft whose runs all
-    # failed, since marking it ready is the point where the label starts mattering.
+    # synchronize. It fires for title and description edits too, which change
+    # nothing to assess, so the job below acts only on the base ones.
+    # ready_for_review is a safety net for a draft whose runs all failed, since
+    # marking it ready is the point where the label starts mattering.
     types: [opened, synchronize, reopened, ready_for_review, edited]
 
 permissions: read-all
 
 # Newest run wins. Overlapping runs would let an older one re-add `triaged` after
 # a newer one cleared it, advertising the current revision as assessed.
+# An edit that leaves the base as it was gets a group of its own: its job is
+# skipped, and in the shared group it would still cancel a triage in progress.
+# The condition is the inverse of the edit filter on the job below.
 concurrency:
-  group: rsk-pr-triager-${{ github.event.pull_request.number }}
+  group: rsk-pr-triager-${{ github.event.pull_request.number }}${{ github.event.action == 'edited' && github.event.changes.base.ref.from == '' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -42,18 +48,24 @@ jobs:
     # inside the skipped job, so the label claimed an assessment that never
     # happened. Running is also simpler than clearing the label from a second job.
     #
-    # Forks are skipped because GitHub does not downgrade the token under
-    # pull_request_target. Such a PR gets no `triaged`, which reads as "not
-    # assessed", and that is accurate.
+    # Forks are skipped because GitHub gives their runs a read-only token, so
+    # the label writes below would fail. Such a PR gets no `triaged`, which
+    # reads as "not assessed", and that is accurate.
     #
-    # Dependabot is skipped for the opposite reason: GitHub does run its events in
-    # the Dependabot context with a read-only token, so the label writes below
-    # would fail and leave a red check on every dependency bump. Keyed on the
-    # actor, not the PR author, because that is what the token follows: if someone
-    # pushes to a Dependabot branch themselves, triage resumes and works.
+    # Dependabot is skipped for the same reason: GitHub runs its events in the
+    # Dependabot context with a read-only token, so the label writes would leave
+    # a red check on every dependency bump. Keyed on the actor, not the PR
+    # author, because that is what the token follows: if someone pushes to a
+    # Dependabot branch themselves, triage resumes and works.
+    #
+    # An `edited` event with the base untouched is a title or description change.
+    # The diff is the same, so the previous assessment still holds and running
+    # again would spend a model call to reach it and notify the thread about it.
+    # `changes.base` is what separates the two, present only when the base moved.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.actor != 'dependabot[bot]'
+      github.actor != 'dependabot[bot]' &&
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != '')
     # Job permissions replace the workflow ones rather than merging, so
     # contents: read is repeated here.
     permissions:
@@ -107,7 +119,7 @@ jobs:
             echo "already=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # Base branch, for the prompt file only. persist-credentials: false keeps
+      # The PR's merge commit, for the prompt file only. persist-credentials: false keeps
       # the token out of .git/config on the runner.
       - if: steps.floor.outputs.already == 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
