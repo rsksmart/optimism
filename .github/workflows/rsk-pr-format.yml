@@ -1,0 +1,91 @@
+# Two checks on the format of a PR.
+#
+# conventional-title:
+# Enforce Conventional Commits on PR titles. The repo squash-merges, so the PR
+# title becomes the commit on the base branch — this gates exactly what lands
+# on rsk/develop. (Only rsk/** bases; the develop/main upstream mirrors are
+# intentionally excluded.)
+#
+# ticket-key:
+# Check that the branch carries the PR's Jira issue key, and the title and the
+# commit messages carry none (AGENTS_rsk.md). The Jira app lists every PR that
+# names a ticket's key, and the ticket's own PRs are the ones whose branch has
+# it.
+name: rsk-pr-format
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+    branches: [rsk/**]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  conventional-title:
+    runs-on: ubuntu-latest
+    steps:
+      # Pinned to an immutable commit SHA for supply-chain safety.
+      - uses: amannn/action-semantic-pull-request@48f256284bd46cdaab1048c3721360e808335d50 # v6.1.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  ticket-key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the issue key in the branch, title and commits
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.head_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          # Jira project keys, one entry per project. Only these keys match,
+          # not any [A-Z]+-[0-9]+, so names like EIP-1559 and RSKIP-144 pass.
+          project_keys=(PAYROLLUP)
+          # Branches that need no key.
+          exempt_branches=('dependabot/*' 'rsk/sync-*')
+
+          key_regex="($(IFS='|'; echo "${project_keys[*]}"))-[0-9]+"
+          # Prints the distinct keys in $1, upper-cased, one per line.
+          keys_in() {
+            grep -Eio "$key_regex" <<<"$1" | tr '[:lower:]' '[:upper:]' | sort -u || true
+          }
+          status=0
+          fail() {
+            echo "::error::$1, see AGENTS_rsk.md"
+            status=1
+          }
+
+          branch_keys=$(keys_in "$BRANCH")
+          if [ -z "$branch_keys" ]; then
+            exempt=false
+            for pattern in "${exempt_branches[@]}"; do
+              if [[ "$BRANCH" == $pattern ]]; then exempt=true; fi
+            done
+            if [ "$exempt" = false ]; then
+              fail "branch $BRANCH has no issue key; GitHub cannot rename a PR's branch, so open a new PR from rsk/<ISSUE-KEY>-<short-description>"
+            fi
+          fi
+          # A branch with two keys is the own PR of both tickets, so one only.
+          if [ "$(grep -c . <<<"$branch_keys")" -gt 1 ]; then
+            fail "branch $BRANCH names ${branch_keys//$'\n'/ }; a branch carries one issue key, so open a new PR from a branch with one"
+          fi
+
+          title_keys=$(keys_in "$PR_TITLE")
+          if [ -n "$title_keys" ]; then
+            fail "the PR title names ${title_keys//$'\n'/ }; the title never holds a key"
+          fi
+
+          # Same rule as the title: no commit message names a key, not even the
+          # branch's. One line per commit.
+          commits=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits" \
+            --jq '.[] | "\(.sha[0:8]) \(.commit.message | gsub("\\s+"; " "))"')
+          while read -r sha message; do
+            commit_keys=$(keys_in "$message")
+            if [ -n "$commit_keys" ]; then
+              fail "commit $sha names ${commit_keys//$'\n'/ }; reword it (amend, or rebase for an older commit) and force-push"
+            fi
+          done <<<"$commits"
+          exit "$status"
