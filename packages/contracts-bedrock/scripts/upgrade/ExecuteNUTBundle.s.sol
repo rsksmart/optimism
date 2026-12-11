@@ -3,7 +3,6 @@ pragma solidity 0.8.15;
 
 // Scripts
 import { Script } from "forge-std/Script.sol";
-import { VmSafe } from "forge-std/Vm.sol";
 
 // Libraries
 import { NetworkUpgradeTxns } from "src/libraries/NetworkUpgradeTxns.sol";
@@ -80,7 +79,7 @@ contract ExecuteNUTBundle is Script {
     /// @notice Executes a single NUT bundle transaction with deposit-faithful body gas semantics.
     /// @dev Intrinsic gas is deducted from the forwarded amount before the call so the body runs
     ///      with the same budget op-geth gives it in production (gasLimit - intrinsic). Body gas
-    ///      is measured via vm.lastFrameGas() (callee frame only, net of refunds), excluding CALL
+    ///      is measured via vm.lastCallGas() (callee frame only, net of refunds), excluding CALL
     ///      opcode overhead. This is not the same as op-geth's receipt.gasUsed: op-geth applies
     ///      the EIP-7623 floor post-execution (receipt.gasUsed = max(intrinsic+body, floor)),
     ///      so for txs where execution lands below the floor, receipt.gasUsed will exceed
@@ -102,11 +101,12 @@ contract ExecuteNUTBundle is Script {
         vm.prank(_txn.from);
 
         (success_, returnData_) = _txn.to.call{ gas: _txn.gasLimit - intrinsicGas_ }(_txn.data);
-        VmSafe.Gas memory gasResult = vm.lastFrameGas();
-        // gasTotalUsed excludes EIP-8037 state gas, which is reported separately as a signed net
-        // value. Add it, but clamp it at zero so a net refund can never lower the regular gas used.
-        int64 stateGasUsed = gasResult.gasStateUsed > 0 ? gasResult.gasStateUsed : int64(0);
-        bodyGasUsed_ = gasResult.gasTotalUsed + uint64(stateGasUsed);
+        // RSK fork: forge 1.2.3, the version op-deployer pins, has no lastFrameGas and returns
+        // the five-field Gas struct (no EIP-8037 gasStateUsed), so decode lastCallGas by hand.
+        // Newer forges append gasStateUsed as a sixth field; the first five decode the same.
+        (bool gasOk, bytes memory gasData) = address(vm).staticcall(abi.encodeWithSignature("lastCallGas()"));
+        require(gasOk, "ExecuteNUTBundle: lastCallGas failed");
+        (, bodyGasUsed_,,,) = abi.decode(gasData, (uint64, uint64, uint64, int64, uint64));
     }
 
     /// @notice Executes all transactions in the bundle sequentially.
