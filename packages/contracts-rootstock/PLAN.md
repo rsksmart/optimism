@@ -1,5 +1,13 @@
 # oprsk-contracts — F1 design plan
 
+## Status update (2026-12-10, upstream op-contracts/v9.0.0 / OPContractsManagerV2 9.0.3)
+
+The splitter now mirrors `OPContractsManagerV2` 9.0.3, as `op-contracts/v9.0.0`
+ships it. Against 9.0.2 the only logic change it ports is the ZK dispute game
+config check (`_isValidZKDisputeGameConfig`); the rest of 9.0.3's diff is
+formatting. The upstream line numbers in the splitter's comments refer to
+9.0.3. The constructor requires 9.0.3.
+
 ## Status update (2026-10-21, upstream op-node/v1.19.9 / OPContractsManagerV2 9.0.2)
 
 The splitter now mirrors `OPContractsManagerV2` 9.0.2, as `develop` ships it

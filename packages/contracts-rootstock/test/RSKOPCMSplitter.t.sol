@@ -39,7 +39,7 @@ contract RSKOPCMSplitter_Test is RSKOPCTestBase {
         assertEq(address(splitter.implementations().systemConfigImpl), address(implementationsOutput.systemConfigImpl));
     }
 
-    /// @notice The stages port OPCMv2 9.0.2, so the splitter refuses any other
+    /// @notice The stages port OPCMv2 9.0.3, so the splitter refuses any other
     ///         release rather than record it as the chain's last-used OPCM.
     function test_constructor_otherOpcmVersion_reverts() public {
         vm.mockCall(
@@ -68,7 +68,7 @@ contract RSKOPCMSplitter_Test is RSKOPCTestBase {
         );
     }
 
-    /// @notice OPCMv2 9.0.2 hard-wires SUPER_ROOT_GAMES_MIGRATION on, which
+    /// @notice OPCMv2 9.0.3 hard-wires SUPER_ROOT_GAMES_MIGRATION on, which
     ///         upstream's OPCM reads as "initial deployments use super-root
     ///         games only". The splitter keeps PERMISSIONED_CANNON deployable
     ///         as the respected game (RSK divergence, see its header).
@@ -136,7 +136,7 @@ contract RSKOPCMSplitter_Test is RSKOPCTestBase {
 
         splitter.step2_systemConfigAndPortal(fullConfig, chainContracts);
         assertEq(splitter.phase(), 3);
-        // OPCMv2 9.0.2: the ETHLockbox is mandatory, so step 2 turns the
+        // OPCMv2 9.0.3: the ETHLockbox is mandatory, so step 2 turns the
         // feature on and points the portal at it.
         assertTrue(chainContracts.systemConfig.isFeatureEnabled(Features.ETH_LOCKBOX));
         assertEq(address(chainContracts.optimismPortal.ethLockbox()), address(chainContracts.ethLockbox));
@@ -373,7 +373,7 @@ contract RSKOPCMSplitter_Test is RSKOPCTestBase {
         assertEq(splitter.phase(), 2);
     }
 
-    /// @notice Step 2 keeps upstream's config check (lines 818-819), which
+    /// @notice Step 2 keeps upstream's config check (lines 811-812), which
     ///         step 1a already ran on a deploy. Pinning an invalid config by
     ///         hand shows step 2 still rejects it.
     function test_step2_invalidPinnedConfig_revertsAndLeavesPhase() public {
@@ -387,7 +387,7 @@ contract RSKOPCMSplitter_Test is RSKOPCTestBase {
         assertEq(splitter.phase(), 2);
     }
 
-    /// @notice Upstream's upgrade-sequence check (lines 829-836) only runs on
+    /// @notice Upstream's upgrade-sequence check (lines 822-829) only runs on
     ///         upgrades. The upgrade path is not here yet (F1.1), so the test
     ///         clears `isInitialDeployment` by hand and mocks the check.
     function test_step2_upgradeSequenceNotPermitted_revertsAndLeavesPhase() public {
@@ -412,7 +412,7 @@ contract RSKOPCMSplitter_Test is RSKOPCTestBase {
         );
 
         vm.expectRevert(
-            abi.encodeWithSelector(RSKOPCMSplitter.RSKOPCMSplitter_InvalidUpgradeSequence.selector, "7.0.0", "9.0.2")
+            abi.encodeWithSelector(RSKOPCMSplitter.RSKOPCMSplitter_InvalidUpgradeSequence.selector, "7.0.0", "9.0.3")
         );
         splitter.step2_systemConfigAndPortal(fullConfig, chainContracts);
         assertEq(splitter.phase(), 2);
