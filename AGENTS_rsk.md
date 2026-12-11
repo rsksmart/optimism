@@ -16,8 +16,7 @@ wherever they conflict.** Read this before acting on anything in those files.
 ## Default / base branch
 
 - The RSK trunk is **`rsk/develop`** (not `develop`).
-- Branch your work off `rsk/develop`, named `rsk/<topic>`
-  (e.g. `rsk/<user>/<feature>`, `rsk/ci/<thing>`).
+- Branch your work off `rsk/develop`, named `rsk/<ISSUE-KEY>-<short-description>` (e.g. `rsk/PAYROLLUP-87-fix-txmgr-prepare`). Every PR branch carries exactly one issue key, its own, except Dependabot's and upstream syncs (`rsk/sync-<tag>`). GitHub cannot rename the branch of an open PR, so name it before you push.
 
 ## Opening pull requests  ⚠️ read this
 
@@ -43,6 +42,7 @@ wherever they conflict.** Read this before acting on anything in those files.
   work rebased out, or the goal narrowed), retitle it to match what actually
   lands. A title that describes work no longer in the diff ships a misleading
   commit onto `rsk/develop` and pollutes the changelog.
+- **Issue keys go in the branch name.** The GitHub for Jira app lists on a ticket every PR that names its key in the branch, title, description or commits. The ticket's own PRs are the ones whose branch carries the key; the others only mention it. Never write a Jira project key in the PR title or in a commit message. The `ticket-key` job in [`.github/workflows/rsk-pr-format.yml`](.github/workflows/rsk-pr-format.yml) checks the branch, the title and the commit messages of the PR, subject and body, up to the first 250 commits (the limit of GitHub's API for a PR's commits).
 - **Write the PR body to the structure in [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md).**
   `gh pr create --body` replaces the whole body, so GitHub's own template
   auto-fill (web UI, `gh pr create` without `--body`) never kicks in — match
