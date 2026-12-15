@@ -143,6 +143,7 @@ Run a package's RSK tests with, e.g.:
 | `op-node/rollup/derive/l1_block_info.go` | nil L1 `BaseFee` ⇒ 0 (no panic) | `l1_block_info_rsk_test.go` |
 | `op-service/sources/{eth_client,receipts_rpc,types}.go` | pluggable block / header / receipts / tx-hash hooks | `eth_client_rsk_test.go` |
 | `op-service/sources/eth_client.go` | by-number / by-label accessors keep the RPC-reported hash (`HeaderBlockInfoTrusted`, RSKIP-92) | `eth_client_rsk_test.go` |
+| `op-node/node/node.go` | polls the L1 unsafe head instead of subscribing to new heads, so the L1 hash is the one the RPC reports (RSKIP-92), not one recomputed from the header | none |
 | `op-deployer/pkg/deployer/broadcaster` | `TxMgrConfigHook` on `KeyedBroadcasterOpts` | `keyed_rsk_test.go` |
 | `op-deployer/pkg/deployer/forge` | `ExtraScriptOpts` on `Client` | `client_rsk_test.go` |
 | `op-deployer/pkg/deployer/pipeline` | `UseRootstockContracts` selects L1 deployment and L2 genesis scripts | `script_selection_rsk_test.go` |
@@ -152,6 +153,27 @@ Run a package's RSK tests with, e.g.:
 
 When you add a new RSK divergence, add a row here and an `_rsk_test.go` beside
 the code.
+
+### RSK contract test coverage map
+
+Areas are under `packages/contracts-bedrock/`. Tests are in
+`packages/contracts-rootstock/test/` unless the cell gives another path.
+
+| Area | RSK divergence | RSK test |
+| --- | --- | --- |
+| `src/L1/OptimismPortal2.sol` | empty `_onPortalInitialized` and `_checkDeposit` hooks for `RSKOptimismPortal2`; semver `5.11.1` | `RSKDepositCeiling.t.sol` |
+| `src/L1/RSKOptimismPortal2.sol`, `interfaces/L1/IRSKOptimismPortal2.sol` | temporary ceiling on native RBTC deposits | `RSKDepositCeiling.t.sol`, `RSKCapUpgrade.t.sol` |
+| `src/L2/RSKL2ToL1MessagePasser.sol`, `interfaces/L2/IRSKL2ToL1MessagePasser.sol` | daily RBTC withdrawal budget; zero means the cap is removed for good | `RSKWithdrawalBudget.t.sol`, `RSKWithdrawalBudgetUpgrade.t.sol`, `RSKCapUpgrade.t.sol` |
+| `scripts/L2Genesis.s.sol`, `scripts/RSKL2Genesis.s.sol` | `setNativeMessagePasser` hook; `RSKL2Genesis` installs the capped message passer at genesis | `RSKL2Genesis.t.sol` |
+| `scripts/deploy/DeployImplementations.s.sol`, `scripts/deploy/RSKDeployImplementations.s.sol` | `portalImplementationName` hook; `RSKDeployImplementations` deploys `RSKOptimismPortal2` | `op-deployer/pkg/deployer/pipeline/script_selection_rsk_test.go` |
+| `scripts/deploy/VerifyOPCM.s.sol`, `scripts/deploy/RSKVerifyOPCM.s.sol` | `setUp` is virtual; `RSKVerifyOPCM` checks `RSKOptimismPortal2` as the portal implementation | `packages/contracts-bedrock/test/scripts/RSKVerifyOPCM.t.sol`, `RSKVerifyOPCMPortal.t.sol` |
+| `foundry.toml` | lint `deny = "never"` in the default profile | none |
+
+`packages/contracts-rootstock/` is RSK-only: the split deploy under RSK's
+per-transaction gas cap. Its `README.md` explains it.
+
+When you change a contract or a forge script under `packages/contracts-bedrock/`,
+add a row here.
 
 ## CI / workflows
 
