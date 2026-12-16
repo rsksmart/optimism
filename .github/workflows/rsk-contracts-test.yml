@@ -177,12 +177,21 @@ jobs:
     timeout-minutes: 30
     steps:
       # check-semver-diff.sh diffs against the merge base with the PR's base
-      # branch, so it needs history; tree:0 keeps that to commits only.
+      # branch, so it needs history. A full clone, not a partial one: the
+      # script reads each changed contract's base source with `git show` and
+      # treats a failed read as a new contract, so a failed lazy fetch would
+      # pass a contract with no version bump.
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
           fetch-depth: 0
-          filter: tree:0
+
+      # The fork's base-branch override, which the version check relies on.
+      # First, because it needs no build and must run even when a later step
+      # fails.
+      - name: Test the base-branch resolution
+        working-directory: packages/contracts-bedrock
+        run: ./scripts/ops/get-target-branch_rsk_test.sh
 
       # Same scoped init as contracts-rootstock: the foundry.toml remappings
       # point into these libs.
@@ -244,11 +253,6 @@ jobs:
           echo "Files regeneration added (??), deleted (D) or changed (M):"
           echo "$changes"
           exit 1
-
-      # The fork's base-branch override that the next step relies on.
-      - name: Test the base-branch resolution
-        working-directory: packages/contracts-bedrock
-        run: ./scripts/ops/get-target-branch_rsk_test.sh
 
       # checks.yaml's `semver-diff` check: a contract whose lock entry changed
       # must change its version, compared against the regenerated lock. Runs
