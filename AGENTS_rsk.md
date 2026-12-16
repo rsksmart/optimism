@@ -16,7 +16,7 @@ wherever they conflict.** Read this before acting on anything in those files.
 ## Default / base branch
 
 - The RSK trunk is **`rsk/develop`** (not `develop`).
-- Branch your work off `rsk/develop`, named `rsk/<ISSUE-KEY>-<short-description>` (e.g. `rsk/PAYROLLUP-87-fix-txmgr-prepare`). Every PR branch carries exactly one issue key, the key of its ticket. Dependabot's branches and upstream syncs (`rsk/sync-<tag>`) are the exceptions. GitHub cannot rename the branch of an open PR, so name it before you push.
+- Branch your work off `rsk/develop`, named `rsk/<ISSUE-KEY>-<short-description>` (e.g. `rsk/PAYROLLUP-87-fix-txmgr-prepare`). A type folder after `rsk/` is fine (e.g. `rsk/fix/PAYROLLUP-87-fix-txmgr-prepare`). Every PR branch carries exactly one issue key, the key of its ticket. Dependabot's branches and upstream syncs (`rsk/sync-<tag>`) are the exceptions. GitHub cannot rename the branch of an open PR, so name it before you push.
 
 ## Opening pull requests  ⚠️ read this
 
