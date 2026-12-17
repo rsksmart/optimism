@@ -47,11 +47,13 @@ jobs:
           exempt_branches=('dependabot/*' 'rsk/sync-*')
 
           key_regex="($(IFS='|'; echo "${project_keys[*]}"))-[0-9]+"
-          # Prints the distinct keys in $1, upper-cased, one per line. -w skips
-          # a key glued to letters, digits or _, as in NOTPAYROLLUP-123, which
-          # Jira reads as another project's key.
+          # Prints the distinct keys in $1, upper-cased, one per line. A key
+          # counts only with no letter or digit right before or after it, the
+          # boundary the GitHub for Jira app uses. So NOTPAYROLLUP-123, which
+          # Jira reads as another project's key, is skipped, and
+          # foo_PAYROLLUP-87 or PAYROLLUP-87_fix match.
           keys_in() {
-            grep -Eiow "$key_regex" <<<"$1" | tr '[:lower:]' '[:upper:]' | sort -u || true
+            grep -Pio "(?<![A-Za-z0-9])$key_regex(?![A-Za-z0-9])" <<<"$1" | tr '[:lower:]' '[:upper:]' | sort -u || true
           }
           status=0
           fail() {
@@ -84,9 +86,12 @@ jobs:
           fi
 
           # Same rule as the title. No commit message may name a key, not even
-          # the branch's. The jq prints one line per commit.
+          # the branch's. The jq prints one line per commit, leaving out merge
+          # commits: "Update branch" and `git merge` write the branch name, so
+          # its key, into their message, and the only fix would be rewriting
+          # history.
           commits=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits" \
-            --jq '.[] | "\(.sha[0:8]) \(.commit.message | gsub("\\s+"; " "))"')
+            --jq '.[] | select((.parents | length) == 1) | "\(.sha[0:8]) \(.commit.message | gsub("\\s+"; " "))"')
           while read -r sha message; do
             commit_keys=$(keys_in "$message")
             if [ -n "$commit_keys" ]; then

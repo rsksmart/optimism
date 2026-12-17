@@ -42,7 +42,7 @@ wherever they conflict.** Read this before acting on anything in those files.
   work rebased out, or the goal narrowed), retitle it to match what actually
   lands. A title that describes work no longer in the diff ships a misleading
   commit onto `rsk/develop` and pollutes the changelog.
-- **Issue keys go in the branch name.** The GitHub for Jira app lists on a ticket every PR that names its key in the branch, title, description or commits. The ticket's own PRs are the ones whose branch carries the key, and the others only mention it. Never write an issue key in the PR title or in a commit message. The `ticket-key` job in [`.github/workflows/rsk-pr-format.yml`](.github/workflows/rsk-pr-format.yml) checks the branch, the title and the commit messages of the PR, subject and body, up to the first 250 commits (the limit of GitHub's API for a PR's commits).
+- **Issue keys go in the branch name.** The GitHub for Jira app lists on a ticket every PR that names its key in the branch, title, description or commits. The ticket's own PRs are the ones whose branch carries the key, and the others only mention it. Never write an issue key in the PR title or in a commit message. The `ticket-key` job in [`.github/workflows/rsk-pr-format.yml`](.github/workflows/rsk-pr-format.yml) checks the branch, the title and the commit messages of the PR, subject and body, leaving out merge commits, up to the first 250 commits (the limit of GitHub's API for a PR's commits).
 - **Write the PR body to the structure in [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md).**
   `gh pr create --body` replaces the whole body, so GitHub's own template
   auto-fill (web UI, `gh pr create` without `--body`) never kicks in — match
