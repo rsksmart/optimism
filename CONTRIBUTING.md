@@ -1,5 +1,7 @@
 # Optimism Monorepo Contributing Guide
 
+> **RSK fork:** [`AGENTS_rsk.md`](AGENTS_rsk.md) overrides this guide where they differ: base branch, branch names and PR titles.
+
 ## Documentation
 
 Public developer documentation for `docs.optimism.io` lives in [`docs/public-docs/`](./docs/public-docs/).
