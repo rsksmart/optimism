@@ -81,7 +81,7 @@ get_upstream_file() {
 # Helper function to check if a contract is excluded.
 is_excluded() {
   local contract="$1"
-  for excluded in "${EXCLUDED_CONTRACTS[@]}"; do
+  for excluded in "${EXCLUDED_CONTRACTS[@]-}"; do
     if [[ "$contract" == "$excluded" ]]; then
       return 0
     fi

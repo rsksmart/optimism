@@ -50,5 +50,11 @@ else
   TARGET_BRANCH="develop"
 fi
 
+# RSK: the fork has no CircleCI, so every run falls through to `develop`
+# above, a stale upstream mirror. A GitHub Actions pull request names its base
+# in GITHUB_BASE_REF; anything else, local runs included, compares against
+# the RSK trunk, as upstream's non-PR jobs compare against develop.
+TARGET_BRANCH="${GITHUB_BASE_REF:-rsk/develop}"
+
 echo "Resolved TARGET_BRANCH=$TARGET_BRANCH" >&2
 export TARGET_BRANCH
