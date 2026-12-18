@@ -165,7 +165,7 @@ Areas are under `packages/contracts-bedrock/`. Tests are in
 | `src/L1/RSKOptimismPortal2.sol`, `interfaces/L1/IRSKOptimismPortal2.sol` | temporary ceiling on native RBTC deposits | `RSKDepositCeiling.t.sol`, `RSKCapUpgrade.t.sol` |
 | `src/L2/RSKL2ToL1MessagePasser.sol`, `interfaces/L2/IRSKL2ToL1MessagePasser.sol` | daily RBTC withdrawal budget; zero means the cap is removed for good | `RSKWithdrawalBudget.t.sol`, `RSKWithdrawalBudgetUpgrade.t.sol`, `RSKCapUpgrade.t.sol` |
 | `scripts/L2Genesis.s.sol`, `scripts/RSKL2Genesis.s.sol` | `setNativeMessagePasser` hook; `RSKL2Genesis` installs the capped message passer at genesis | `RSKL2Genesis.t.sol` |
-| `scripts/deploy/DeployImplementations.s.sol`, `scripts/deploy/RSKDeployImplementations.s.sol` | `portalImplementationName` hook; `RSKDeployImplementations` deploys `RSKOptimismPortal2` | `op-deployer/pkg/deployer/pipeline/script_selection_rsk_test.go` |
+| `scripts/deploy/DeployImplementations.s.sol`, `scripts/deploy/RSKDeployImplementations.s.sol` | `portalImplementationName` hook; `RSKDeployImplementations` deploys `RSKOptimismPortal2` | `op-deployer/pkg/deployer/pipeline/script_selection_rsk_test.go` checks the script selection only; no test checks the portal name |
 | `scripts/deploy/VerifyOPCM.s.sol`, `scripts/deploy/RSKVerifyOPCM.s.sol` | `setUp` is virtual; `RSKVerifyOPCM` checks `RSKOptimismPortal2` as the portal implementation | `packages/contracts-bedrock/test/scripts/RSKVerifyOPCM.t.sol`, `RSKVerifyOPCMPortal.t.sol` |
 | `foundry.toml` | lint `deny = "never"` in the default profile | none |
 
