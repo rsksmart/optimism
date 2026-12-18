@@ -1275,7 +1275,7 @@ contract VerifyOPCM is Script {
         bool isTestingEnvironment = address(0xbeefcafe).code.length > 0;
 
         // Check if any dev features are enabled.
-        if (block.chainid == 1 && !isTestingEnvironment && devFeatureBitmap != bytes32(0)) {
+        if (_isMainnet() && !isTestingEnvironment && devFeatureBitmap != bytes32(0)) {
             revert VerifyOPCM_DevFeatureBitmapNotEmpty();
         }
     }
@@ -1309,6 +1309,11 @@ contract VerifyOPCM is Script {
             }
             revert VerifyOPCM_UnaccountedGetters(trimmedUnaccounted);
         }
+    }
+
+    /// @notice Returns whether the L1 is a mainnet, where the OPCM must have no dev features.
+    function _isMainnet() internal view virtual returns (bool) {
+        return block.chainid == Chains.Mainnet;
     }
 
     /// @notice Returns the name of the OPCM contract.
@@ -1715,7 +1720,7 @@ contract VerifyOPCM is Script {
     function _verifyZeroOnMainnet(address _validator, string memory _getter) internal view returns (bool) {
         // Skip check if not mainnet or if in a testing environment
         // Testing environment is detected by code at the TESTING_ENVIRONMENT_ADDRESS
-        if (block.chainid != 1 || Constants.TESTING_ENVIRONMENT_ADDRESS.code.length > 0) {
+        if (!_isMainnet() || Constants.TESTING_ENVIRONMENT_ADDRESS.code.length > 0) {
             return true;
         }
 
