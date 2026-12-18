@@ -128,13 +128,14 @@ jobs:
           sparse-checkout: .github/prompts
 
       # provider: copilot spawns the `copilot` CLI, so node and the CLI are needed.
+      # Same CLI version as the rsksmart/rootstack workflows that run it.
       - if: steps.floor.outputs.already == 'false'
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 24.22.1
 
       - if: steps.floor.outputs.already == 'false'
-        run: npm install --global --ignore-scripts @github/copilot@1.0.76
+        run: npm install --global --ignore-scripts @github/copilot@1.0.126
 
       - id: context
         if: steps.floor.outputs.already == 'false'
