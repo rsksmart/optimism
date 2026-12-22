@@ -166,6 +166,13 @@ func TestRSK_SendTx_CanceledReadOfReplacedTxIsNotAnRPCError(t *testing.T) {
 				defer mu.Unlock()
 				if first == nil {
 					first = tx
+					// The tip and blob base fee reads only fail once the
+					// first tx has a receipt, so arm them before its loop
+					// starts: armed later, a poll could miss the hook
+					// and confirm the first tx with its new receipt.
+					if read.name != "receipt" {
+						backend.arm(tx.Hash())
+					}
 					return nil
 				}
 				// A failed fee bump re-publishes the same tx.
@@ -175,14 +182,15 @@ func TestRSK_SendTx_CanceledReadOfReplacedTxIsNotAnRPCError(t *testing.T) {
 				bumped = append(bumped, tx)
 				if len(bumped) == 1 {
 					// The fee bump is out, so the first tx now has its
-					// own loop beside the bumped one's. For a tip or blob
-					// base fee read the first tx needs a receipt to get
-					// there.
+					// own loop beside the bumped one's. A receipt read
+					// fails from now on; a tip or blob base fee read
+					// gets there once the first tx has a receipt.
 					firstHash := first.Hash()
-					if read.name != "receipt" {
+					if read.name == "receipt" {
+						backend.arm(firstHash)
+					} else {
 						backend.mine(&firstHash, first.GasFeeCap(), nil)
 					}
-					backend.arm(firstHash)
 				}
 				return nil
 			})
