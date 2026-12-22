@@ -25,6 +25,9 @@ risk/high:
           - ".github/workflows/rsk-test.yml"
           # The merge gate on PR description checkboxes.
           - ".github/workflows/rsk-pr-checklist.yml"
+          # The approval nudge, which holds the merge with a review thread.
+          - ".github/workflows/rsk-approval-nudge.yml"
+          - ".github/prompts/rsk-approval-nudge.md"
           # The triager itself: a change to what counts as risky is the control,
           # not plumbing.
           - ".github/workflows/rsk-pr-triager.yml"
