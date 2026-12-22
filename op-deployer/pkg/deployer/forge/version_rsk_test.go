@@ -8,11 +8,10 @@ package forge_test
 // upstream's forge. See AGENTS_rsk.md for the _rsk_test.go / TestRSK_ convention.
 
 import (
-	"os"
-	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/BurntSushi/toml"
 	"github.com/stretchr/testify/require"
 
 	"github.com/ethereum-optimism/optimism/op-deployer/pkg/deployer/forge"
@@ -25,11 +24,12 @@ func TestRSK_ForgeVersionPinned(t *testing.T) {
 
 	// mise.toml pins the forge, cast and anvil that CI and local builds use;
 	// they must match the forge op-deployer downloads.
-	mise, err := os.ReadFile("../../../../mise.toml")
+	var mise struct {
+		Tools map[string]any `toml:"tools"`
+	}
+	_, err := toml.DecodeFile("../../../../mise.toml", &mise)
 	require.NoError(t, err)
 	for _, tool := range []string{"forge", "cast", "anvil"} {
-		m := regexp.MustCompile(`(?m)^` + tool + ` = "([^"]+)"`).FindSubmatch(mise)
-		require.NotNil(t, m, "mise.toml has no %s pin", tool)
-		require.Equal(t, strings.TrimPrefix(rskPinnedForgeVersion, "v"), string(m[1]), "mise.toml %s pin", tool)
+		require.Equal(t, strings.TrimPrefix(rskPinnedForgeVersion, "v"), mise.Tools[tool], "mise.toml %s pin", tool)
 	}
 }

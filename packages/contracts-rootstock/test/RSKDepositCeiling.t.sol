@@ -15,6 +15,7 @@ import {IRSKOptimismPortal2} from "interfaces/L1/IRSKOptimismPortal2.sol";
 import {IProxyAdminOwnedBase} from "interfaces/universal/IProxyAdminOwnedBase.sol";
 import {Encoding} from "src/libraries/Encoding.sol";
 import {Predeploys} from "src/libraries/Predeploys.sol";
+import {L2CrossDomainMessenger} from "src/L2/L2CrossDomainMessenger.sol";
 import {RSKOPCTestBase} from "./helpers/RSKOPCTestBase.sol";
 
 contract RSKDepositCeiling_Test is RSKOPCTestBase {
@@ -116,7 +117,7 @@ contract RSKDepositCeiling_Test is RSKOPCTestBase {
         address recipient = makeAddr("recipient");
         bytes memory data =
             Encoding.encodeCrossDomainMessageV1(Encoding.encodeVersionedNonce(0, 1), alice, recipient, 1 ether, 0, "");
-        uint64 gasLimit = chainContracts.l1CrossDomainMessenger.baseGas("", 0);
+        uint64 gasLimit = new L2CrossDomainMessenger().baseGas("", 0);
         Types.WithdrawalTransaction memory withdrawal =
             Types.WithdrawalTransaction(0, Predeploys.L2_CROSS_DOMAIN_MESSENGER, messenger, 1 ether, gasLimit, data);
         _proveAndResolve(withdrawal);
