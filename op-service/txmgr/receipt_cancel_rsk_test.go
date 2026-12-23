@@ -305,6 +305,19 @@ func TestRSK_QueryReceipt_FailedReadIsAnRPCError(t *testing.T) {
 			counted: true,
 		},
 		{
+			name: "server error with matching text after local cancellation",
+			parent: func(t *testing.T) (context.Context, func()) {
+				ctx, cancel := context.WithCancel(context.Background())
+				t.Cleanup(cancel)
+				return ctx, cancel
+			},
+			fail: func(ctx context.Context) error {
+				<-ctx.Done()
+				return errors.New("context canceled")
+			},
+			counted: true,
+		},
+		{
 			name: "cancellation error while our context is live",
 			parent: func(t *testing.T) (context.Context, func()) {
 				return context.Background(), func() {}
