@@ -18,12 +18,12 @@ pragma solidity 0.8.15;
 //     dance, the L1StandardBridge ChugSplash quirk, downgrade protection,
 //     version-tag checks, etc. all carry over exactly.
 //   * `_loadChainContracts` and `_apply` are lifted line-for-line from
-//     `OPContractsManagerV2.sol` (version 9.0.2, as `develop` ships it at
-//     op-node/v1.19.9; there is no op-contracts/v9 release tag) and split
+//     `OPContractsManagerV2.sol` (version 9.0.3, as op-contracts/v9.0.0
+//     ships it) and split
 //     into stage methods. Each stage's body is a contiguous slice of
 //     upstream's straight-line code; nothing is reordered.
 //   * The constructor takes the deployed OPCMv2, requires it to be version
-//     9.0.2 (the release these stages port), and reads its utils and
+//     9.0.3 (the release these stages port), and reads its utils and
 //     container from it, so the inherited helpers and the stages act on that
 //     release. Step 2 records that OPCMv2, not the splitter, as the chain's
 //     `lastUsedOPCM`, as upstream does, so a stock OPCMv2 can later upgrade
@@ -40,7 +40,7 @@ pragma solidity 0.8.15;
 //     reject is refused before any proxy exists.
 //   * Two deliberate divergences in `_assertValidFullConfig`, both about
 //     PERMISSIONED_CANNON (the output-root permissioned game RSK deploys):
-//     - an initial deployment may enable it although OPCMv2 9.0.2
+//     - an initial deployment may enable it although OPCMv2 9.0.3
 //       hard-wires SUPER_ROOT_GAMES_MIGRATION on, which upstream reads as
 //       "initial deployments use super-root games only". RSK runs one L2
 //       per L1 with no interop, so a super-root game buys nothing and would
@@ -159,7 +159,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
 
     /// @notice The OPCMv2 version whose `_loadChainContracts` and `_apply` the
     ///         stages port. An upstream sync that changes it must re-port them.
-    string internal constant MIRRORED_OPCM_VERSION = "9.0.2";
+    string internal constant MIRRORED_OPCM_VERSION = "9.0.3";
 
     // -----------------------------------------------------------------------
     // Errors
@@ -315,7 +315,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
         _checkContracts(abi.encode(_cts));
     }
 
-    /// @dev Upstream lines 824-827: the SuperchainConfig must be at least as
+    /// @dev Upstream lines 817-820: the SuperchainConfig must be at least as
     ///      new as this release's implementation.
     function _assertSuperchainConfigUpToDate(ISuperchainConfig _superchainConfig, address _impl) internal view {
         if (SemverComp.lt(_superchainConfig.version(), ISuperchainConfig(_impl).version())) {
@@ -327,18 +327,18 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
     // INITIAL DEPLOY — split version of OPCMv2.deploy(FullConfig)
     //
     // Stages collectively reproduce OPCMv2.deploy() line-for-line. Line
-    // numbers refer to OPContractsManagerV2.sol at op-node/v1.19.9:
+    // numbers refer to OPContractsManagerV2.sol at op-contracts/v9.0.0:
     //   step1a = _loadChainContracts, ProxyAdmin..ETHLockbox proxies
-    //                                                 (upstream lines 403-471)
+    //                                                 (upstream lines 402-467)
     //   step1b = _loadChainContracts, LCDM..DelayedWETH proxies
-    //                                                 (upstream lines 474-549)
+    //                                                 (upstream lines 470-545)
     //   step2  = _apply, prelude + SystemConfig + Portal + ETHLockbox +
-    //            liquidity migration                  (lines 818-904)
-    //   step3  = _apply, LCDM + bridges + factory     (lines 906-939)
-    //   step4a = _apply, DGF + DelayedWETH            (lines 941-955)
+    //            liquidity migration                  (lines 811-897)
+    //   step3  = _apply, LCDM + bridges + factory     (lines 899-932)
+    //   step4a = _apply, DGF + DelayedWETH            (lines 934-948)
     //   step4b = _apply, ASR + dispute games + SUPER_CANNON clear + CGT
-    //                                                 (lines 957-1018)
-    //   step5  = _apply, terminal ownership transfers (lines 1019-1032)
+    //                                                 (lines 950-1010)
+    //   step5  = _apply, terminal ownership transfers (lines 1011-1024)
     //
     // Stages 1 and 4 are each split to keep every tx under RSKj's RSKIP144
     // 6.8M per-tx sublist gas cap; the unsplit forms land at ~7.6M and
@@ -349,7 +349,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
     /// @notice Deploy stage 1a: deploy the *core* proxies (ProxyAdmin,
     ///         AddressManager, SystemConfig, OptimismPortal, ETHLockbox).
     ///         Mirror of `OPCMv2._loadChainContracts` upstream lines
-    ///         403-471 (initial-deployment branch).
+    ///         402-467 (initial-deployment branch).
     function deployStep1a_coreProxies(FullConfig memory _cfg)
         external
         onlyDeployer
@@ -383,7 +383,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
     ///         L1ERC721Bridge, L1StandardBridge, OptimismMintableERC20Factory,
     ///         DisputeGameFactory, AnchorStateRegistry, DelayedWETH).
     ///         Mirror of `OPCMv2._loadChainContracts` upstream lines
-    ///         474-549. Returns the combined `ChainContracts` struct.
+    ///         470-545. Returns the combined `ChainContracts` struct.
     function deployStep1b_remainingProxies(FullConfig memory _cfg, ChainContractsCore memory _core)
         external
         onlyDeployer
@@ -423,28 +423,28 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
     // Tracked as F1.1 in RSK_COMPATIBILITY_BLOCKERS.md.
 
     /// @notice Stage 2: SystemConfig + Portal + ETHLockbox + liquidity
-    ///         migration. Mirror of `OPCMv2._apply` lines 818-904.
+    ///         migration. Mirror of `OPCMv2._apply` lines 811-897.
     function step2_systemConfigAndPortal(FullConfig memory _cfg, ChainContracts memory _cts) external onlyDeployer {
         if (phase != 2) revert RSKOPCMSplitter_NotStarted();
         _checkInputs(_cfg, _cts);
 
-        // Lines 818-819. Step 1a already ran this check and the one at lines
-        // 824-827 on the pinned config; they stay for the upgrade path (F1.1).
+        // Lines 811-812. Step 1a already ran this check and the one at lines
+        // 817-820 on the pinned config; they stay for the upgrade path (F1.1).
         _assertValidFullConfig(_cfg, isInitialDeployment);
 
-        // Lines 821-822
+        // Lines 814-815
         IOPContractsManagerContainer.Implementations memory impls = implementations();
 
-        // Lines 824-827
+        // Lines 817-820
         _assertSuperchainConfigUpToDate(_cfg.superchainConfig, impls.superchainConfigImpl);
 
-        // Lines 829-836. Only upgrades run this check; until the upgrade path
+        // Lines 822-829. Only upgrades run this check; until the upgrade path
         // (F1.1) lands, `isInitialDeployment` is always true here.
         if (!isInitialDeployment && !_isPermittedUpgradeSequence(_cts.systemConfig, address(opcmV2))) {
             revert RSKOPCMSplitter_InvalidUpgradeSequence(_cts.systemConfig.lastUsedOPCMVersion(), opcmV2.version());
         }
 
-        // Lines 838-865 — SystemConfig. `opcm` is `opcmV2`, as upstream, so
+        // Lines 831-858 — SystemConfig. `opcm` is `opcmV2`, as upstream, so
         // `lastUsedOPCM` has a `version()` and a stock OPCMv2 can upgrade the
         // chain (with a non-zero PERMISSIONED_CANNON bond, see the header).
         _upgrade(
@@ -475,7 +475,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
             )
         );
 
-        // Lines 867-878 — enable ETHLockbox before updating the portal.
+        // Lines 860-871 — enable ETHLockbox before updating the portal.
         bool wasEthLockboxEnabled = _cts.systemConfig.isFeatureEnabled(Features.ETH_LOCKBOX);
         bool wasUsingEthLockbox = !isInitialDeployment && wasEthLockboxEnabled
             && address(_cts.optimismPortal.ethLockbox()) != address(0);
@@ -486,7 +486,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
             _cts.systemConfig.setFeature(Features.ETH_LOCKBOX, true);
         }
 
-        // Lines 880-886 — OptimismPortal.
+        // Lines 873-879 — OptimismPortal.
         _upgrade(
             _cts.proxyAdmin,
             address(_cts.optimismPortal),
@@ -494,7 +494,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
             abi.encodeCall(IOptimismPortal.initialize, (_cts.systemConfig, _cts.anchorStateRegistry, _cts.ethLockbox))
         );
 
-        // Lines 891-899 — ETHLockbox.
+        // Lines 884-892 — ETHLockbox.
         IOptimismPortal[] memory portals = new IOptimismPortal[](1);
         portals[0] = _cts.optimismPortal;
         _upgrade(
@@ -504,7 +504,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
             abi.encodeCall(IETHLockbox.initialize, (_cts.systemConfig.superchainConfig(), portals))
         );
 
-        // Lines 901-904 — custom gas token chains keep custody in the portal.
+        // Lines 894-897 — custom gas token chains keep custody in the portal.
         if (!wasUsingEthLockbox && !_cfg.useCustomGasToken) {
             _cts.optimismPortal.migrateLiquidity();
         }
@@ -513,7 +513,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
     }
 
     /// @notice Stage 3: LCDM + bridges + OptimismMintableERC20Factory. Mirror
-    ///         of `OPCMv2._apply` lines 906-939.
+    ///         of `OPCMv2._apply` lines 899-932.
     function step3_messengerAndBridges(FullConfig memory _cfg, ChainContracts memory _cts)
         external
         onlyDeployer
@@ -523,7 +523,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
 
         IOPContractsManagerContainer.Implementations memory impls = implementations();
 
-        // Lines 906-915 — L1CrossDomainMessenger (slot 0, offset 20).
+        // Lines 899-908 — L1CrossDomainMessenger (slot 0, offset 20).
         _upgrade(
             _cts.proxyAdmin,
             address(_cts.l1CrossDomainMessenger),
@@ -533,7 +533,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
             20
         );
 
-        // Lines 917-923 — L1StandardBridge.
+        // Lines 910-916 — L1StandardBridge.
         _upgrade(
             _cts.proxyAdmin,
             address(_cts.l1StandardBridge),
@@ -541,7 +541,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
             abi.encodeCall(IL1StandardBridge.initialize, (_cts.l1CrossDomainMessenger, _cts.systemConfig))
         );
 
-        // Lines 925-931 — L1ERC721Bridge.
+        // Lines 918-924 — L1ERC721Bridge.
         _upgrade(
             _cts.proxyAdmin,
             address(_cts.l1ERC721Bridge),
@@ -549,7 +549,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
             abi.encodeCall(IL1ERC721Bridge.initialize, (_cts.l1CrossDomainMessenger, _cts.systemConfig))
         );
 
-        // Lines 933-939 — OptimismMintableERC20Factory.
+        // Lines 926-932 — OptimismMintableERC20Factory.
         _upgrade(
             _cts.proxyAdmin,
             address(_cts.optimismMintableERC20Factory),
@@ -561,7 +561,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
     }
 
     /// @notice Stage 4a: DisputeGameFactory + DelayedWETH. Mirror of
-    ///         `OPCMv2._apply` lines 941-955 — first half of stage 4.
+    ///         `OPCMv2._apply` lines 934-948 — first half of stage 4.
     function step4a_disputeFactoryAndWeth(FullConfig memory _cfg, ChainContracts memory _cts)
         external
         onlyDeployer
@@ -571,7 +571,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
 
         IOPContractsManagerContainer.Implementations memory impls = implementations();
 
-        // Lines 941-947 — DisputeGameFactory.
+        // Lines 934-940 — DisputeGameFactory.
         _upgrade(
             _cts.proxyAdmin,
             address(_cts.disputeGameFactory),
@@ -579,7 +579,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
             abi.encodeCall(IDisputeGameFactory.initialize, (address(this)))
         );
 
-        // Lines 949-955 — DelayedWETH.
+        // Lines 942-948 — DelayedWETH.
         _upgrade(
             _cts.proxyAdmin,
             address(_cts.delayedWETH),
@@ -592,14 +592,14 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
 
     /// @notice Stage 4b: AnchorStateRegistry + dispute-game config loop +
     ///         SUPER_CANNON clear + custom gas token branch. Mirror of
-    ///         `OPCMv2._apply` lines 957-1018 — second half of stage 4.
+    ///         `OPCMv2._apply` lines 950-1010 — second half of stage 4.
     function step4b_anchorAndGames(FullConfig memory _cfg, ChainContracts memory _cts) external onlyDeployer {
         if (phase != 5) revert RSKOPCMSplitter_NotStarted();
         _checkInputs(_cfg, _cts);
 
         IOPContractsManagerContainer.Implementations memory impls = implementations();
 
-        // Lines 957-966 — AnchorStateRegistry.
+        // Lines 950-959 — AnchorStateRegistry.
         _upgrade(
             _cts.proxyAdmin,
             address(_cts.anchorStateRegistry),
@@ -610,7 +610,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
             )
         );
 
-        // Lines 968-995 — dispute games loop.
+        // Lines 961-987 — dispute games loop.
         for (uint256 i = 0; i < _cfg.disputeGameConfigs.length; i++) {
             IDisputeGame gameImpl = IDisputeGame(address(0));
             bytes memory gameArgs = bytes("");
@@ -631,12 +631,12 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
             );
         }
 
-        // Lines 997-1005 — SUPER_CANNON is retired from the allow-list; clear
+        // Lines 989-997 — SUPER_CANNON is retired from the allow-list; clear
         // it unconditionally (a no-op state-wise on initial deployment).
         _cts.disputeGameFactory.setImplementation(GameTypes.SUPER_CANNON, IDisputeGame(address(0)), hex"");
         _cts.disputeGameFactory.setInitBond(GameTypes.SUPER_CANNON, 0);
 
-        // Lines 1006-1018 — custom gas token (conditional, initial-deploy only).
+        // Lines 998-1010 — custom gas token (conditional, initial-deploy only).
         if (_cfg.useCustomGasToken && !_cts.systemConfig.isCustomGasToken()) {
             if (!isInitialDeployment) {
                 revert RSKOPCMSplitter_CannotUpgradeToCustomGasToken();
@@ -648,12 +648,12 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
     }
 
     /// @notice Stage 5: terminal ownership transfers (initial deploy only).
-    ///         Mirror of `OPCMv2._apply` lines 1019-1032. Seals the splitter.
+    ///         Mirror of `OPCMv2._apply` lines 1011-1024. Seals the splitter.
     function step5_finalize(FullConfig memory _cfg, ChainContracts memory _cts) external onlyDeployer {
         if (phase != 6) revert RSKOPCMSplitter_NotStarted();
         _checkInputs(_cfg, _cts);
 
-        // Lines 1019-1032. On upgrade we skip the terminal transfers entirely
+        // Lines 1011-1024. On upgrade we skip the terminal transfers entirely
         // (matches upstream's `if (_isInitialDeployment) { ... }`).
         if (isInitialDeployment) {
             _cts.disputeGameFactory.transferOwnership(_cfg.proxyAdminOwner);
@@ -800,7 +800,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
     /// @dev Initial-deploy proxy loader, first half. Deploys ProxyAdmin,
     ///      AddressManager, SystemConfig proxy, OptimismPortal proxy, and
     ///      ETHLockbox proxy. Mirror of `OPCMv2._loadChainContracts` upstream
-    ///      lines 403-471 (initial-deployment branch).
+    ///      lines 402-467 (initial-deployment branch).
     function _loadCoreProxies(
         uint256 _l2ChainId,
         string memory _saltMixer,
@@ -851,7 +851,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
             )
         );
 
-        // Lines 463-471 — load or deploy the ETHLockbox.
+        // Lines 459-467 — load or deploy the ETHLockbox.
         IETHLockbox ethLockbox = IETHLockbox(
             _loadOrDeployProxy(
                 address(optimismPortal),
@@ -875,7 +875,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
     ///      L1CrossDomainMessenger, L1ERC721Bridge, L1StandardBridge,
     ///      OptimismMintableERC20Factory, DisputeGameFactory,
     ///      AnchorStateRegistry, DelayedWETH proxies. Mirror of
-    ///      `OPCMv2._loadChainContracts` upstream lines 474-549.
+    ///      `OPCMv2._loadChainContracts` upstream lines 470-545.
     function _loadRemainingProxies(
         ChainContractsCore memory _core,
         uint256 _l2ChainId,
@@ -1094,7 +1094,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
     }
     */
 
-    /// @dev Port of `OPCMv2._assertValidFullConfig` (upstream lines 691-803).
+    /// @dev Port of `OPCMv2._assertValidFullConfig` (upstream lines 687-796).
     ///      Two RSK divergences, both marked inline and both about
     ///      PERMISSIONED_CANNON: it is valid in an initial deployment despite the
     ///      super-root flag, in place of the super-root games, and it may carry
@@ -1151,7 +1151,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
 
             // RSK divergence: upstream lets an initial deployment enable only the
             // super-root games while SUPER_ROOT_GAMES_MIGRATION is on, and OPCMv2
-            // 9.0.2 hard-wires that flag on (DevFeatures). RSK runs one L2 per L1
+            // 9.0.3 hard-wires that flag on (DevFeatures). RSK runs one L2 per L1
             // with no interop, so it keeps deploying PERMISSIONED_CANNON, the
             // output-root game OptimismPortal2 still proves withdrawals against.
             // With the flag on that is the only valid game: the super-root games
@@ -1187,9 +1187,7 @@ contract RSKOPCMSplitter is OPContractsManagerUtilsCaller {
             }
 
             if (_cfg.disputeGameConfigs[i].enabled && isZkDisputeGame) {
-                IOPContractsManagerUtils.ZKDisputeGameConfig memory zkGameConfig =
-                    abi.decode(_cfg.disputeGameConfigs[i].gameArgs, (IOPContractsManagerUtils.ZKDisputeGameConfig));
-                if (zkGameConfig.absolutePrestate.raw() == bytes32(0)) {
+                if (!_isValidZKDisputeGameConfig(_cfg.disputeGameConfigs[i].gameArgs)) {
                     revert RSKOPCMSplitter_InvalidGameConfigs();
                 }
             }

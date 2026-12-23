@@ -208,7 +208,7 @@ contract RSKDeployOPChain_Test is RSKOPCTestBase {
         assertEq(systemConfig_.l2ChainId(), L2_CHAIN_ID);
         assertEq(systemConfig_.optimismMintableERC20Factory(), address(output_.optimismMintableERC20FactoryProxy));
         assertEq(address(portal_.systemConfig()), address(systemConfig_));
-        // OPCMv2 9.0.2: the ETHLockbox is mandatory, and DelayedWETH and the
+        // OPCMv2 9.0.3: the ETHLockbox is mandatory, and DelayedWETH and the
         // AnchorStateRegistry read the pause state through it.
         IETHLockbox lockbox_ = IETHLockbox(address(output_.ethLockboxProxy));
         assertTrue(systemConfig_.isFeatureEnabled(Features.ETH_LOCKBOX));

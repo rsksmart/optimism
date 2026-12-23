@@ -227,7 +227,7 @@ contract RSKDeployOPChain is Script {
 
         // Order must match VALID_GAME_TYPES in RSKOPCMSplitter._assertValidFullConfig
         // (the same order upstream's OPContractsManagerV2 requires). RSK enables
-        // only PERMISSIONED_CANNON, with `_initBond`, even though OPCMv2 9.0.2
+        // only PERMISSIONED_CANNON, with `_initBond`, even though OPCMv2 9.0.3
         // hard-wires SUPER_ROOT_GAMES_MIGRATION on (see the splitter's header).
         // Every disabled entry keeps a literal 0 bond, which the splitter requires.
         IOPContractsManagerUtils.DisputeGameConfig[] memory disputeGameConfigs =

@@ -3,7 +3,6 @@ pragma solidity 0.8.15;
 
 // Scripts
 import { Script } from "forge-std/Script.sol";
-import { VmSafe } from "forge-std/Vm.sol";
 
 // Libraries
 import { NetworkUpgradeTxns } from "src/libraries/NetworkUpgradeTxns.sol";
@@ -102,8 +101,12 @@ contract ExecuteNUTBundle is Script {
         vm.prank(_txn.from);
 
         (success_, returnData_) = _txn.to.call{ gas: _txn.gasLimit - intrinsicGas_ }(_txn.data);
-        VmSafe.Gas memory gasResult = vm.lastCallGas();
-        bodyGasUsed_ = uint64(gasResult.gasTotalUsed);
+        // RSK fork: forge 1.2.3, the version op-deployer pins, has no lastFrameGas and returns
+        // the five-field Gas struct (no EIP-8037 gasStateUsed), so decode lastCallGas by hand.
+        // Newer forges append gasStateUsed as a sixth field; the first five decode the same.
+        (bool gasOk, bytes memory gasData) = address(vm).staticcall(abi.encodeWithSignature("lastCallGas()"));
+        require(gasOk, "ExecuteNUTBundle: lastCallGas failed");
+        (, bodyGasUsed_,,,) = abi.decode(gasData, (uint64, uint64, uint64, int64, uint64));
     }
 
     /// @notice Executes all transactions in the bundle sequentially.

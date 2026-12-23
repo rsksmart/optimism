@@ -433,7 +433,7 @@ struct Input {
 ```
 
 `fork` is an index into the `Fork` enum, not a hardfork name, and the enum
-grows at the end: at op-node/v1.19.9, 7 is JOVIAN (what rootstack runs) and 8
+grows at the end: at op-contracts/v9.0.0, 7 is JOVIAN (what rootstack runs) and 8
 is KARST. Re-check the enum when you sync a new release.
 
 **Note:** the `Input` struct has historically drifted between OP Stack

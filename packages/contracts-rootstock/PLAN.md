@@ -1,5 +1,32 @@
 # oprsk-contracts — F1 design plan
 
+## Status update (2026-12-10, upstream op-contracts/v9.0.0 / OPContractsManagerV2 9.0.3)
+
+The splitter now mirrors `OPContractsManagerV2` 9.0.3, as `op-contracts/v9.0.0`
+ships it. Against 9.0.2 the only logic change it ports is the ZK dispute game
+config check (`_isValidZKDisputeGameConfig`); the rest of 9.0.3's diff is
+formatting. The upstream line numbers in the splitter's comments refer to
+9.0.3. The constructor requires 9.0.3.
+
+For [PAYROLLUP-396](https://rsklabs.atlassian.net/browse/PAYROLLUP-396), use
+`op-contracts/v9.0.0` (`ba6fcadb`) as the fresh deployment baseline. Keep the
+splitter for the RSK gas limit and `PERMISSIONED_CANNON` (type 1) with a zero
+initial bond. The [U21 review](https://github.com/ethereum-optimism/optimism/blob/develop/docs/security-reviews/2026_11-U21-Cantina.pdf)
+covered selected paths at `8fdb2775`. Review the later portal and migrator
+changes, their dependencies and the RSK changes separately.
+
+The table shows `version()` results on a fresh RSKj regtest at `600aea99`.
+
+| Group | Contracts |
+| --- | --- |
+| Deployment | OPContractsManagerV2 9.0.3, SystemConfig 4.3.0, SuperchainConfig 2.5.0 |
+| L1 bridge | RSKOptimismPortal2 6.1.1, ETHLockbox 2.0.0, L1CrossDomainMessenger 2.13.0, L1StandardBridge 2.8.2, L1ERC721Bridge 2.9.1, OptimismMintableERC20Factory 1.11.0 |
+| Disputes | AnchorStateRegistry 4.0.0, DisputeGameFactory 1.6.1, PermissionedDisputeGame 2.4.0, DelayedWETH 2.0.0, PreimageOracle 1.1.5, MIPS 1.10.1 |
+| L2 bridge | RSKL2ToL1MessagePasser 1.3.0, L2CrossDomainMessenger 2.4.0, L2StandardBridge 1.13.2 |
+
+Both portals report 6.1.1. Verify the implementations and read the cap getters.
+This regtest reported a 10 RBTC deposit ceiling and a 1 RBTC daily withdrawal budget.
+
 ## Status update (2026-10-21, upstream op-node/v1.19.9 / OPContractsManagerV2 9.0.2)
 
 The splitter now mirrors `OPContractsManagerV2` 9.0.2, as `develop` ships it

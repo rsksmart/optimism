@@ -1,6 +1,6 @@
 module github.com/ethereum-optimism/optimism
 
-go 1.26.10
+go 1.26.12
 
 require (
 	github.com/BurntSushi/toml v1.5.0
@@ -241,7 +241,7 @@ require (
 	lukechampine.com/blake3 v1.4.1 // indirect
 )
 
-replace github.com/ethereum/go-ethereum => github.com/ethereum-optimism/op-geth v1.101702.3
+replace github.com/ethereum/go-ethereum => github.com/ethereum-optimism/op-geth v1.101702.4-rc.1
 
 // replace github.com/ethereum/go-ethereum => ../op-geth
 

@@ -19,8 +19,8 @@ import { Types } from "src/libraries/Types.sol";
 import { Hashing } from "src/libraries/Hashing.sol";
 import { Encoding } from "src/libraries/Encoding.sol";
 import { Constants } from "src/libraries/Constants.sol";
+import { Predeploys } from "src/libraries/Predeploys.sol";
 import { AddressAliasHelper } from "src/vendor/AddressAliasHelper.sol";
-import { DevFeatures } from "src/libraries/DevFeatures.sol";
 import { Features } from "src/libraries/Features.sol";
 import "src/dispute/lib/Types.sol";
 import { UnknownChainId } from "src/dispute/lib/Errors.sol";
@@ -63,7 +63,7 @@ abstract contract OptimismPortal2_TestInit is DisputeGameFactory_TestInit {
             value: 100,
             gasLimit: 100_000,
             data: hex"aa" // includes calldata for ERC20 withdrawal test
-         });
+        });
 
         if (isUsingCustomGasToken()) {
             _defaultTx.value = 0;
@@ -125,6 +125,47 @@ abstract contract OptimismPortal2_TestInit is DisputeGameFactory_TestInit {
         }
     }
 
+    /// @notice Prepares a funded, proven withdrawal that is eligible for finalization.
+    function _prepareWithdrawalForFinalization(Types.WithdrawalTransaction memory _tx) internal returns (bytes32) {
+        vm.deal(address(optimismPortal2), _tx.value);
+        if (isUsingLockbox()) {
+            vm.deal(address(ethLockbox), _tx.value);
+        }
+
+        (
+            bytes32 stateRoot,
+            bytes32 storageRoot,
+            bytes32 outputRoot,
+            bytes32 withdrawalHash,
+            bytes[] memory withdrawalProof
+        ) = ffi.getProveWithdrawalTransactionInputs(_tx);
+        Types.OutputRootProof memory proof = Types.OutputRootProof({
+            version: bytes32(0),
+            stateRoot: stateRoot,
+            messagePasserStorageRoot: storageRoot,
+            latestBlockhash: bytes32(0)
+        });
+        if (DisputeGames.isSuperGame(game.gameType())) {
+            vm.mockCall(
+                address(game),
+                abi.encodeCall(game.rootClaimByChainId, (systemConfig.l2ChainId())),
+                abi.encode(outputRoot)
+            );
+        } else {
+            vm.mockCall(address(game), abi.encodeCall(game.rootClaim, ()), abi.encode(outputRoot));
+        }
+
+        optimismPortal2.proveWithdrawalTransaction(_tx, _proposedGameIndex, proof, withdrawalProof);
+        game.resolveClaim(0, 0);
+        game.resolve();
+        vm.warp(
+            block.timestamp + optimismPortal2.proofMaturityDelaySeconds()
+                + optimismPortal2.disputeGameFinalityDelaySeconds() + 1
+        );
+        optimismPortal2.checkWithdrawal(withdrawalHash, address(this));
+        return withdrawalHash;
+    }
+
     /// @notice Creates a dispute game with proper extraData for both regular and super game types.
     function _createDisputeGame(
         GameType _gameType,
@@ -139,8 +180,9 @@ abstract contract OptimismPortal2_TestInit is DisputeGameFactory_TestInit {
         if (DisputeGames.isSuperGame(_gameType)) {
             Types.OutputRootWithChainId[] memory roots = new Types.OutputRootWithChainId[](1);
             roots[0] = Types.OutputRootWithChainId({ chainId: systemConfig.l2ChainId(), root: _outputRoot_ });
-            Types.SuperRootProof memory proof =
-                Types.SuperRootProof({ version: bytes1(uint8(1)), timestamp: uint64(_blockNumber), outputRoots: roots });
+            Types.SuperRootProof memory proof = Types.SuperRootProof({
+                version: bytes1(uint8(1)), timestamp: uint64(_blockNumber), outputRoots: roots
+            });
             claim = Claim.wrap(Hashing.hashSuperRootProof(proof));
             extra = Encoding.encodeSuperRootProof(proof);
         } else {
@@ -292,8 +334,6 @@ contract OptimismPortal2_Initialize_Test is OptimismPortal2_TestInit {
     /// @param _sender The address of the sender to test.
 
     function testFuzz_initialize_interopNotProxyAdminOrProxyAdminOwner_reverts(address _sender) public {
-        skipIfDevFeatureDisabled(DevFeatures.OPTIMISM_PORTAL_INTEROP);
-
         // Prank as the not ProxyAdmin or ProxyAdmin owner.
         vm.assume(_sender != address(proxyAdmin) && _sender != proxyAdminOwner);
 
@@ -313,8 +353,6 @@ contract OptimismPortal2_Initialize_Test is OptimismPortal2_TestInit {
 
     /// @notice Tests that the initialize function reverts when lockbox state is invalid.
     function test_initialize_invalidLockboxState_reverts() external {
-        skipIfDevFeatureEnabled(DevFeatures.OPTIMISM_PORTAL_INTEROP);
-
         // Get the slot for _initialized.
         StorageSlot memory slot = ForgeArtifacts.getSlot("OptimismPortal2", "_initialized");
 
@@ -342,8 +380,6 @@ contract OptimismPortal2_Initialize_Test is OptimismPortal2_TestInit {
     /// @notice Tests that the initialize function reverts if called by a non-proxy admin or owner.
     /// @param _sender The address of the sender to test.
     function testFuzz_initialize_notProxyAdminOrProxyAdminOwner_reverts(address _sender) public {
-        skipIfDevFeatureEnabled(DevFeatures.OPTIMISM_PORTAL_INTEROP);
-
         // Prank as the not ProxyAdmin or ProxyAdmin owner.
         vm.assume(_sender != address(proxyAdmin) && _sender != proxyAdminOwner);
 
@@ -748,7 +784,6 @@ contract OptimismPortal2_MigrateLiquidity_Test is OptimismPortal2_TestInit {
 contract OptimismPortal2_migrateToSharedDisputeGame_Test is OptimismPortal2_TestInit {
     function setUp() public override {
         super.setUp();
-        skipIfDevFeatureDisabled(DevFeatures.OPTIMISM_PORTAL_INTEROP);
         forceEnableInterop();
     }
 
@@ -765,9 +800,8 @@ contract OptimismPortal2_migrateToSharedDisputeGame_Test is OptimismPortal2_Test
         if (_authorizePortal) portals[0] = IOptimismPortal(payable(address(optimismPortal2)));
 
         vm.prank(proxyAdminAddr);
-        Proxy(payable(newProxy)).upgradeToAndCall(
-            impl, abi.encodeCall(IETHLockbox.initialize, (superchainConfig, portals))
-        );
+        Proxy(payable(newProxy))
+            .upgradeToAndCall(impl, abi.encodeCall(IETHLockbox.initialize, (superchainConfig, portals)));
 
         lockbox_ = IETHLockbox(payable(newProxy));
     }
@@ -786,13 +820,14 @@ contract OptimismPortal2_migrateToSharedDisputeGame_Test is OptimismPortal2_Test
             Proposal({ root: Hash.wrap(keccak256("starting-anchor-root")), l2SequenceNumber: 1 });
 
         vm.prank(proxyAdminAddr);
-        Proxy(payable(newProxy)).upgradeToAndCall(
-            impl,
-            abi.encodeCall(
-                IAnchorStateRegistry.initialize,
-                (_ethLockbox, disputeGameFactory, startingAnchorRoot, GameTypes.SUPER_PERMISSIONED)
-            )
-        );
+        Proxy(payable(newProxy))
+            .upgradeToAndCall(
+                impl,
+                abi.encodeCall(
+                    IAnchorStateRegistry.initialize,
+                    (_ethLockbox, disputeGameFactory, startingAnchorRoot, GameTypes.SUPER_PERMISSIONED)
+                )
+            );
 
         registry_ = IAnchorStateRegistry(newProxy);
     }
@@ -1170,8 +1205,6 @@ contract OptimismPortal2_ProveWithdrawalTransaction_Test is OptimismPortal2_Test
     /// @notice Tests that `proveWithdrawalTransaction` reverts when super roots are active
     ///         and the game's rootClaimByChainId reverts with UnknownChainId.
     function test_proveWithdrawalTransaction_superRootsVersionBadChainId_reverts() external {
-        skipIfDevFeatureDisabled(DevFeatures.OPTIMISM_PORTAL_INTEROP);
-
         _enableSuperRoots();
 
         // Mock rootClaimByChainId to revert with UnknownChainId.
@@ -1194,8 +1227,6 @@ contract OptimismPortal2_ProveWithdrawalTransaction_Test is OptimismPortal2_Test
     /// @notice Tests that `proveWithdrawalTransaction` reverts when super roots are active
     ///         and the output root proof doesn't match the game's rootClaimByChainId.
     function test_proveWithdrawalTransaction_superRootsVersionBadOutputRootProof_reverts() external {
-        skipIfDevFeatureDisabled(DevFeatures.OPTIMISM_PORTAL_INTEROP);
-
         _enableSuperRoots();
 
         // Mock rootClaimByChainId to return a different output root (wrong one).
@@ -1219,8 +1250,6 @@ contract OptimismPortal2_ProveWithdrawalTransaction_Test is OptimismPortal2_Test
     /// @notice Tests that `proveWithdrawalTransaction` succeeds when super roots are active
     ///         and all parameters are valid.
     function test_proveWithdrawalTransaction_superRootsVersion_succeeds() external {
-        skipIfDevFeatureDisabled(DevFeatures.OPTIMISM_PORTAL_INTEROP);
-
         _enableSuperRoots();
 
         // Mock rootClaimByChainId to return the correct output root.
@@ -1242,8 +1271,6 @@ contract OptimismPortal2_ProveWithdrawalTransaction_Test is OptimismPortal2_Test
     /// @notice Tests that `proveWithdrawalTransaction` uses rootClaimByChainId for super game types
     ///         via the stateless _isSuperGameType check in OptimismPortal2.
     function test_proveWithdrawalTransaction_superGameType_succeeds() external {
-        skipIfDevFeatureEnabled(DevFeatures.OPTIMISM_PORTAL_INTEROP);
-
         // Mock the game type to be SUPER_CANNON_KONA.
         vm.mockCall(address(game), abi.encodeCall(game.gameType, ()), abi.encode(GameTypes.SUPER_CANNON_KONA));
 
@@ -1279,8 +1306,6 @@ contract OptimismPortal2_ProveWithdrawalTransaction_Test is OptimismPortal2_Test
     /// @notice Tests that `proveWithdrawalTransaction` reverts when a super game type's
     ///         rootClaimByChainId reverts with UnknownChainId.
     function test_proveWithdrawalTransaction_superGameTypeWrongChainId_reverts() external {
-        skipIfDevFeatureEnabled(DevFeatures.OPTIMISM_PORTAL_INTEROP);
-
         // Mock the game type to be SUPER_CANNON_KONA.
         vm.mockCall(address(game), abi.encodeCall(game.gameType, ()), abi.encode(GameTypes.SUPER_CANNON_KONA));
 
@@ -1724,8 +1749,8 @@ contract OptimismPortal2_FinalizeWithdrawalTransaction_Test is OptimismPortal2_T
     /// @notice Tests that `finalizeWithdrawalTransaction` reverts if the withdrawal transaction
     ///         does not have enough gas to execute.
     function test_finalizeWithdrawalTransaction_onInsufficientGas_reverts() external {
-        // This number was identified through trial and error.
-        _defaultTx.gasLimit = 150_000;
+        // Allow withdrawal validation and ETH unlocking to reach the SafeCall gas check.
+        _defaultTx.gasLimit = 400_000;
         _defaultTx.data = hex"";
 
         // Get updated proof inputs.
@@ -1767,6 +1792,131 @@ contract OptimismPortal2_FinalizeWithdrawalTransaction_Test is OptimismPortal2_T
         vm.warp(block.timestamp + optimismPortal2.proofMaturityDelaySeconds() + 1);
         vm.expectRevert("SafeCall: Not enough gas");
         optimismPortal2.finalizeWithdrawalTransaction{ gas: _defaultTx.gasLimit }(_defaultTx);
+    }
+
+    /// @notice Returns a withdrawal that relays a message from the L2CrossDomainMessenger to `_to`.
+    function _messengerWithdrawal(
+        address _from,
+        address _to
+    )
+        internal
+        view
+        returns (Types.WithdrawalTransaction memory tx_)
+    {
+        tx_ = _defaultTx;
+        tx_.sender = Predeploys.L2_CROSS_DOMAIN_MESSENGER;
+        tx_.target = address(l1CrossDomainMessenger);
+        tx_.gasLimit = l1CrossDomainMessenger.baseGas(hex"", 0);
+        tx_.data =
+            Encoding.encodeCrossDomainMessageV1(Encoding.encodeVersionedNonce(0, 1), _from, _to, tx_.value, 0, hex"");
+    }
+
+    /// @notice Skips fuzz runs where `_addr` is not a plain account: an address with code, a
+    ///         precompile or a Forge address.
+    function _assumePlainAccount(address _addr) internal view {
+        assumeNotForgeAddress(_addr);
+        assumeNotPrecompile(_addr);
+        // assumeNotPrecompile stops at 0xff, which misses the P256VERIFY precompile (EIP-7951).
+        vm.assume(_addr != address(0x100));
+        vm.assume(_addr.code.length == 0);
+    }
+
+    /// @notice Tests that `finalizeWithdrawalTransaction` reverts when the L1CrossDomainMessenger
+    ///         fails to relay a withdrawal from the L2CrossDomainMessenger, so the withdrawal is
+    ///         not finalized without the messenger recording it as successful or failed.
+    function testFuzz_finalizeWithdrawalTransaction_l1CrossDomainMessengerCallFails_reverts(
+        address _from,
+        address _to
+    )
+        external
+    {
+        Types.WithdrawalTransaction memory messengerTx = _messengerWithdrawal(_from, _to);
+        bytes32 withdrawalHash = _prepareWithdrawalForFinalization(messengerTx);
+        uint256 portalBalanceBefore = address(optimismPortal2).balance;
+        uint256 lockboxBalanceBefore = address(ethLockbox).balance;
+
+        // Model the messenger reverting before it records the message, e.g. by running out of gas.
+        vm.mockCallRevert(address(l1CrossDomainMessenger), messengerTx.data, hex"");
+
+        vm.expectRevert(IOptimismPortal.OptimismPortal_L1CDMCallFailed.selector);
+        optimismPortal2.finalizeWithdrawalTransaction(messengerTx);
+
+        assertFalse(optimismPortal2.finalizedWithdrawals(withdrawalHash));
+        assertEq(address(optimismPortal2).balance, portalBalanceBefore);
+        assertEq(address(ethLockbox).balance, lockboxBalanceBefore);
+    }
+
+    /// @notice Tests that `finalizeWithdrawalTransaction` reverts with the gas estimation error
+    ///         when the L1CrossDomainMessenger fails to relay a withdrawal from the
+    ///         L2CrossDomainMessenger and the caller is the ESTIMATION_ADDRESS.
+    function testFuzz_finalizeWithdrawalTransaction_l1CrossDomainMessengerCallFailsAndCallerIsEstimationAddress_reverts(
+        address _from,
+        address _to
+    )
+        external
+    {
+        Types.WithdrawalTransaction memory messengerTx = _messengerWithdrawal(_from, _to);
+        bytes32 withdrawalHash = _prepareWithdrawalForFinalization(messengerTx);
+
+        vm.mockCallRevert(address(l1CrossDomainMessenger), messengerTx.data, hex"");
+
+        // Keep this contract, which proved the withdrawal, as the sender.
+        vm.prank(address(this), Constants.ESTIMATION_ADDRESS);
+        vm.expectRevert(IOptimismPortal.OptimismPortal_GasEstimation.selector);
+        optimismPortal2.finalizeWithdrawalTransaction(messengerTx);
+
+        assertFalse(optimismPortal2.finalizedWithdrawals(withdrawalHash));
+    }
+
+    /// @notice Tests that a withdrawal from the L2CrossDomainMessenger can be finalized after an
+    ///         earlier attempt failed in the L1CrossDomainMessenger.
+    function testFuzz_finalizeWithdrawalTransaction_l1CrossDomainMessengerCallFailsThenSucceeds_succeeds(
+        address _from,
+        address _to
+    )
+        external
+    {
+        // The messenger must be able to deliver ETH with empty calldata to the recipient.
+        _assumePlainAccount(_to);
+
+        Types.WithdrawalTransaction memory messengerTx = _messengerWithdrawal(_from, _to);
+        bytes32 withdrawalHash = _prepareWithdrawalForFinalization(messengerTx);
+        uint256 recipientBalanceBefore = _to.balance;
+
+        vm.mockCallRevert(address(l1CrossDomainMessenger), messengerTx.data, hex"");
+        (bool success,) =
+            address(optimismPortal2).call(abi.encodeCall(optimismPortal2.finalizeWithdrawalTransaction, (messengerTx)));
+        assertFalse(success);
+        vm.clearMockedCalls();
+
+        optimismPortal2.finalizeWithdrawalTransaction(messengerTx);
+
+        assertTrue(optimismPortal2.finalizedWithdrawals(withdrawalHash));
+        assertTrue(l1CrossDomainMessenger.successfulMessages(keccak256(messengerTx.data)));
+        assertEq(_to.balance, recipientBalanceBefore + messengerTx.value);
+    }
+
+    /// @notice Tests that a failed withdrawal to the L1CrossDomainMessenger from a sender other than
+    ///         the L2CrossDomainMessenger is still finalized.
+    function testFuzz_finalizeWithdrawalTransaction_otherSenderL1CrossDomainMessengerFails_succeeds(
+        address _from,
+        address _to
+    )
+        external
+    {
+        vm.assume(_from != Predeploys.L2_CROSS_DOMAIN_MESSENGER);
+
+        Types.WithdrawalTransaction memory messengerTx = _messengerWithdrawal(_from, _to);
+        messengerTx.sender = _from;
+        bytes32 withdrawalHash = _prepareWithdrawalForFinalization(messengerTx);
+
+        // The messenger rejects messages that do not come from the L2CrossDomainMessenger.
+        vm.expectEmit(address(optimismPortal2));
+        emit WithdrawalFinalized(withdrawalHash, false);
+        optimismPortal2.finalizeWithdrawalTransaction(messengerTx);
+
+        assertTrue(optimismPortal2.finalizedWithdrawals(withdrawalHash));
+        assertFalse(l1CrossDomainMessenger.successfulMessages(keccak256(messengerTx.data)));
     }
 
     /// @notice Tests that `finalizeWithdrawalTransaction` reverts if a sub-call attempts to
@@ -1854,11 +2004,13 @@ contract OptimismPortal2_FinalizeWithdrawalTransaction_Test is OptimismPortal2_T
         }
 
         vm.assume(
-            _target != address(optimismPortal2) // Cannot call the optimism portal or a contract
+            _sender != Predeploys.L2_CROSS_DOMAIN_MESSENGER // L2CrossDomainMessenger withdrawals revert on failure
+                && _target != address(optimismPortal2) // Cannot call the optimism portal or a contract
                 && _target.code.length == 0 // No accounts with code
                 && _target != CONSOLE // The console has no code but behaves like a contract
-                && uint160(_target) > 9 // No precompiles (or zero address)
+                && _target != address(0)
         );
+        assumeNotPrecompile(_target);
 
         // Total ETH supply is currently about 120M ETH.
         uint256 value = bound(_value, 0, 200_000_000 ether);
@@ -1872,12 +2024,7 @@ contract OptimismPortal2_FinalizeWithdrawalTransaction_Test is OptimismPortal2_T
 
         // Get a withdrawal transaction and mock proof from the differential testing script.
         Types.WithdrawalTransaction memory _tx = Types.WithdrawalTransaction({
-            nonce: nonce,
-            sender: _sender,
-            target: _target,
-            value: value,
-            gasLimit: gasLimit,
-            data: _data
+            nonce: nonce, sender: _sender, target: _target, value: value, gasLimit: gasLimit, data: _data
         });
         (
             bytes32 stateRoot,
@@ -1938,11 +2085,13 @@ contract OptimismPortal2_FinalizeWithdrawalTransaction_Test is OptimismPortal2_T
         }
 
         vm.assume(
-            _target != address(optimismPortal2) // Cannot call the optimism portal or a contract
+            _sender != Predeploys.L2_CROSS_DOMAIN_MESSENGER // L2CrossDomainMessenger withdrawals revert on failure
+                && _target != address(optimismPortal2) // Cannot call the optimism portal or a contract
                 && _target.code.length == 0 // No accounts with code
                 && _target != CONSOLE // The console has no code but behaves like a contract
-                && uint160(_target) > 9 // No precompiles (or zero address)
+                && _target != address(0)
         );
+        assumeNotPrecompile(_target);
 
         // Bound to prevent changes in retirementTimestamp
         _newGameType = GameType.wrap(uint32(bound(_newGameType.raw(), 0, type(uint32).max - 1)));
@@ -1959,12 +2108,7 @@ contract OptimismPortal2_FinalizeWithdrawalTransaction_Test is OptimismPortal2_T
 
         // Get a withdrawal transaction and mock proof from the differential testing script.
         Types.WithdrawalTransaction memory _tx = Types.WithdrawalTransaction({
-            nonce: nonce,
-            sender: _sender,
-            target: _target,
-            value: value,
-            gasLimit: gasLimit,
-            data: _data
+            nonce: nonce, sender: _sender, target: _target, value: value, gasLimit: gasLimit, data: _data
         });
         (
             bytes32 stateRoot,
@@ -2575,18 +2719,16 @@ contract OptimismPortal2_DepositTransaction_Test is OptimismPortal2_TestInit {
         uint64 gasLimit = optimismPortal2.minimumGasLimit(uint64(size));
         vm.expectRevert(IOptimismPortal.OptimismPortal_CalldataTooLarge.selector);
         optimismPortal2.depositTransaction({
-            _to: address(0),
-            _value: 0,
-            _gasLimit: gasLimit,
-            _isCreation: false,
-            _data: new bytes(size)
+            _to: address(0), _value: 0, _gasLimit: gasLimit, _isCreation: false, _data: new bytes(size)
         });
     }
 
     /// @notice Tests that `depositTransaction` reverts when the gas limit is too small.
     function test_depositTransaction_smallGasLimit_reverts() external {
         vm.expectRevert(IOptimismPortal.OptimismPortal_GasLimitTooLow.selector);
-        optimismPortal2.depositTransaction({ _to: address(1), _value: 0, _gasLimit: 0, _isCreation: false, _data: hex"" });
+        optimismPortal2.depositTransaction({
+            _to: address(1), _value: 0, _gasLimit: 0, _isCreation: false, _data: hex""
+        });
     }
 
     /// @notice Tests that `depositTransaction` reverts when the value is greater than 0 and the
@@ -2602,11 +2744,7 @@ contract OptimismPortal2_DepositTransaction_Test is OptimismPortal2_TestInit {
         vm.prank(alice);
         vm.expectRevert(IOptimismPortal.OptimismPortal_NotAllowedOnCGTMode.selector);
         optimismPortal2.depositTransaction{ value: _value }({
-            _to: address(0x40),
-            _value: _value,
-            _gasLimit: gasLimit,
-            _isCreation: false,
-            _data: _data
+            _to: address(0x40), _value: _value, _gasLimit: gasLimit, _isCreation: false, _data: _data
         });
     }
 
@@ -2619,11 +2757,7 @@ contract OptimismPortal2_DepositTransaction_Test is OptimismPortal2_TestInit {
         }
 
         optimismPortal2.depositTransaction({
-            _to: address(0x40),
-            _value: 0,
-            _gasLimit: gasLimit,
-            _isCreation: false,
-            _data: _data
+            _to: address(0x40), _value: 0, _gasLimit: gasLimit, _isCreation: false, _data: _data
         });
     }
 
@@ -2682,11 +2816,7 @@ contract OptimismPortal2_DepositTransaction_Test is OptimismPortal2_TestInit {
         vm.deal(depositor, _mint);
         vm.prank(depositor, depositor);
         optimismPortal2.depositTransaction{ value: _mint }({
-            _to: _to,
-            _value: _value,
-            _gasLimit: _gasLimit,
-            _isCreation: _isCreation,
-            _data: _data
+            _to: _to, _value: _value, _gasLimit: _gasLimit, _isCreation: _isCreation, _data: _data
         });
 
         if (isSysFeatureEnabled(Features.ETH_LOCKBOX)) {
@@ -2749,11 +2879,7 @@ contract OptimismPortal2_DepositTransaction_Test is OptimismPortal2_TestInit {
         vm.deal(depositor, _mint);
         vm.prank(depositor, address(0x0420));
         optimismPortal2.depositTransaction{ value: _mint }({
-            _to: _to,
-            _value: _value,
-            _gasLimit: _gasLimit,
-            _isCreation: _isCreation,
-            _data: _data
+            _to: _to, _value: _value, _gasLimit: _gasLimit, _isCreation: _isCreation, _data: _data
         });
 
         if (isSysFeatureEnabled(Features.ETH_LOCKBOX)) {
@@ -2812,11 +2938,7 @@ contract OptimismPortal2_DepositTransaction_Test is OptimismPortal2_TestInit {
         vm.deal(address(this), _mint);
         vm.prank(address(this));
         optimismPortal2.depositTransaction{ value: _mint }({
-            _to: _to,
-            _value: _value,
-            _gasLimit: _gasLimit,
-            _isCreation: _isCreation,
-            _data: _data
+            _to: _to, _value: _value, _gasLimit: _gasLimit, _isCreation: _isCreation, _data: _data
         });
 
         if (isSysFeatureEnabled(Features.ETH_LOCKBOX)) {
@@ -2935,11 +3057,7 @@ contract OptimismPortal2_Params_Test is CommonTest {
 
         // Do a deposit, should not revert
         optimismPortal2.depositTransaction{ gas: MAX_GAS_LIMIT }({
-            _to: address(0x20),
-            _value: 0x40,
-            _gasLimit: _gasLimit,
-            _isCreation: false,
-            _data: hex""
+            _to: address(0x20), _value: 0x40, _gasLimit: _gasLimit, _isCreation: false, _data: hex""
         });
     }
 
@@ -2966,9 +3084,10 @@ contract OptimismPortal2_Params_Test is CommonTest {
 
         // The value passed to the initialize must be larger than the last value
         // that initialize was called with.
-        IProxy(payable(address(optimismPortal2))).upgradeToAndCall(
-            address(nextImpl), abi.encodeCall(NextImpl.initialize, (optimismPortal2.initVersion() + 1))
-        );
+        IProxy(payable(address(optimismPortal2)))
+            .upgradeToAndCall(
+                address(nextImpl), abi.encodeCall(NextImpl.initialize, (optimismPortal2.initVersion() + 1))
+            );
         assertEq(IProxy(payable(address(optimismPortal2))).implementation(), address(nextImpl));
 
         // Verify that the NextImpl contract initialized its values according as expected

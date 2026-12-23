@@ -86,6 +86,8 @@ abstract contract L2ToL2CrossDomainMessenger_TestInit is Test {
 ///         contract.
 contract L2ToL2CrossDomainMessenger_CrossDomainMessageSender_Test is L2ToL2CrossDomainMessenger_TestInit {
     /// @notice Tests that the `crossDomainMessageSender` function returns the correct value.
+    ///         Not isolated: transient storage set by one top-level call must persist into the next.
+    /// forge-config: default.isolate = false
     function testFuzz_crossDomainMessageSender_succeeds(address _sender) external {
         // Set `entered` to non-zero value to prevent NotEntered revert
         l2ToL2CrossDomainMessenger.setEntered(1);
@@ -114,6 +116,8 @@ contract L2ToL2CrossDomainMessenger_CrossDomainMessageSender_Test is L2ToL2Cross
 /// @notice Tests the `crossDomainMessageSource` function of the `L2ToL2CrossDomainMessenger` contract.
 contract L2ToL2CrossDomainMessenger_CrossDomainMessageSource_Test is L2ToL2CrossDomainMessenger_TestInit {
     /// @notice Tests that the `crossDomainMessageSource` function returns the correct value.
+    ///         Not isolated: transient storage set by one top-level call must persist into the next.
+    /// forge-config: default.isolate = false
     function testFuzz_crossDomainMessageSource_succeeds(uint256 _source) external {
         // Set `entered` to non-zero value to prevent NotEntered revert
         l2ToL2CrossDomainMessenger.setEntered(1);
@@ -142,6 +146,8 @@ contract L2ToL2CrossDomainMessenger_CrossDomainMessageSource_Test is L2ToL2Cross
 /// @notice Tests the `crossDomainMessageContext` function of the `L2ToL2CrossDomainMessenger` contract.
 contract L2ToL2CrossDomainMessenger_CrossDomainMessageContext_Test is L2ToL2CrossDomainMessenger_TestInit {
     /// @notice Tests that the `crossDomainMessageContext` function returns the correct value.
+    ///         Not isolated: transient storage set by one top-level call must persist into the next.
+    /// forge-config: default.isolate = false
     function testFuzz_crossDomainMessageContext_succeeds(address _sender, uint256 _source) external {
         // Set `entered` to non-zero value to prevent NotEntered revert
         l2ToL2CrossDomainMessenger.setEntered(1);
@@ -274,9 +280,7 @@ contract L2ToL2CrossDomainMessenger_SendMessage_Test is L2ToL2CrossDomainMesseng
 
         // Call `senderMessage` with the L2ToL2CrossDomainMessenger as the target to provoke revert
         l2ToL2CrossDomainMessenger.sendMessage({
-            _destination: _destination,
-            _target: Predeploys.L2_TO_L2_CROSS_DOMAIN_MESSENGER,
-            _message: _message
+            _destination: _destination, _target: Predeploys.L2_TO_L2_CROSS_DOMAIN_MESSENGER, _message: _message
         });
     }
 }
@@ -447,6 +451,8 @@ contract L2ToL2CrossDomainMessenger_RelayMessage_Test is L2ToL2CrossDomainMessen
 
     /// @notice Tests that the `relayMessage` function succeeds and stores the correct metadata in
     ///         transient storage.
+    ///         Not isolated: transient storage set by one top-level call must persist into the next.
+    /// forge-config: default.isolate = false
     function testFuzz_relayMessage_metadataStore_succeeds(
         uint256 _source,
         uint256 _nonce,
@@ -563,6 +569,8 @@ contract L2ToL2CrossDomainMessenger_RelayMessage_Test is L2ToL2CrossDomainMessen
     }
 
     /// @notice Tests that the `relayMessage` function reverts when reentrancy is attempted.
+    ///         Not isolated: transient storage set by one top-level call must persist into the next.
+    /// forge-config: default.isolate = false
     function testFuzz_relayMessage_reentrant_reverts(
         uint256 _source1, // source passed to `relayMessage` by the initial call.
         address _sender1, // sender passed to `relayMessage` by the initial call.
@@ -783,6 +791,9 @@ contract L2ToL2CrossDomainMessenger_RelayMessage_Test is L2ToL2CrossDomainMessen
 
         // Ensure that the target call is payable if value is sent
         if (_value > 0) assumePayable(_target);
+
+        // The value must fit in the target's balance, or the transfer overflows before the mocked revert.
+        vm.assume(_value <= type(uint256).max - _target.balance);
 
         // Ensure that the target contract reverts
         vm.mockCallRevert({ callee: _target, msgValue: _value, data: _message, revertData: _revertData });

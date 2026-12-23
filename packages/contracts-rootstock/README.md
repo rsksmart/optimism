@@ -43,6 +43,22 @@ If you have the parent rollup repository, you can use
 runtime configs `genesis.json` and `rollup.json` that this package
 alone can't produce).
 
+## Bedrock gas tests
+
+Keep Forge 1.2.3 for RSK deployment and the tests in this package. Bedrock v9
+uses `vm.lastFrameGas()` to check transaction and state gas. Run those checks
+with upstream Forge 1.8.3 in a separate shell, from `packages/contracts-bedrock`:
+
+```sh
+just build-go-ffi
+FOUNDRY_HARDFORK=amsterdam forge test \
+  --match-path 'test/{L1/opcm/OPContractsManagerV2,universal/BenchmarkTest}.t.sol' \
+  --match-test 'test_(setL1BlockValuesEcotone_benchmark|deploy_succeeds|deploy_superCannonKonaGameEnabled_succeeds|migrate_succeeds|batchUpgrade_multipleChains_succeeds)\('
+```
+
+The single-chain upgrade check needs a mainnet or Sepolia fork. With
+`ETH_RPC_URL` set, run `just test-upgrade --match-contract OPContractsManagerV2_Upgrade_Test --match-test test_upgrade_succeeds`.
+
 ## Compatibility note
 
 CREATE2 addresses for the deployed proxies will **differ** from what
