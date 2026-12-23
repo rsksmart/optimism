@@ -1,0 +1,306 @@
+# Approval nudge. With "Dismiss stale approvals" off, an approval survives a
+# push. When a push changes what was approved, a model reads the change and the
+# review comments. When the model says no new review is needed, the job posts a
+# plain comment. Otherwise, or when the call fails, it opens a review thread,
+# which holds the merge until someone resolves it. It is not a required check.
+# A stacked PR can get an extra thread when the branch below is force-pushed
+# after the approval, because the job reads that branch as it is now.
+name: rsk-approval-nudge
+
+# pull_request runs the PR's own copy of this workflow, which its reviewers
+# read. edited catches a base change, which replaces the diff without a push.
+on:
+  pull_request:
+    branches: [rsk/**]
+    types: [synchronize, edited]
+
+permissions: read-all
+
+# An edit runs in a group of its own, so neither a base change nor a title edit
+# (skipped below) cancels the run of a push. A newer push cancels the older one.
+concurrency:
+  group: rsk-approval-nudge-${{ github.event.action == 'edited' && github.run_id || github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  nudge:
+    # Forks and Dependabot get a read-only token. So a fork's PR keeps its
+    # approval after a push, and nothing warns about it. An edit with the base
+    # untouched is a title or description change.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]' &&
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != '')
+    permissions:
+      contents: read
+      pull-requests: write
+      copilot-requests: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # latestOpinionatedReviews, since latestReviews hides an approval behind a
+      # later comment. rsk/develop asks for one approval, so one on the head is
+      # enough.
+      # The step reads the base live, because GitHub can retarget the PR and
+      # delete the old base before this run.
+      - id: approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          NAME: ${{ github.event.repository.name }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          MOVED: ${{ github.event.changes.base.sha.from }}
+          MOVED_AT: ${{ github.event.pull_request.updated_at }}
+        run: |
+          set -euo pipefail
+          pr=$(gh api graphql -f owner="$OWNER" -f name="$NAME" -F pr="$PR" -f query='
+            query($owner: String!, $name: String!, $pr: Int!) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pr) {
+                  baseRefName
+                  latestOpinionatedReviews(first: 100, writersOnly: true) {
+                    nodes { state submittedAt author { login } commit { oid } }
+                  }
+                  timelineItems(itemTypes: [BASE_REF_CHANGED_EVENT], last: 100) {
+                    nodes { ... on BaseRefChangedEvent { createdAt previousRefName } }
+                  }
+                }
+              }
+            }' --jq '.data.repository.pullRequest')
+          approvals=$(jq '.latestOpinionatedReviews.nodes
+            | map(select(.state == "APPROVED")) | sort_by(.submittedAt)' <<< "$pr")
+          if [ "$(jq length <<< "$approvals")" -eq 0 ]; then
+            echo "no approval yet"
+            exit 0
+          fi
+          # After a base change, only an approval given after it saw the new
+          # diff.
+          if jq -e --arg head "$HEAD" --arg after "${MOVED:+$MOVED_AT}" \
+            'any(.[]; .commit.oid == $head and .submittedAt > $after)' <<< "$approvals" > /dev/null; then
+            echo "an approval is on the head"
+            exit 0
+          fi
+
+          # Only a thread from this workflow's account with the marker counts, so
+          # no other comment can silence the nudge.
+          open=$(gh api graphql --paginate -f owner="$OWNER" -f name="$NAME" -F pr="$PR" -f query='
+            query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pr) {
+                  reviewThreads(first: 100, after: $endCursor) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes { isResolved comments(first: 1) { nodes { author { login } body } } }
+                  }
+                }
+              }
+            }' --jq '[.data.repository.pullRequest.reviewThreads.nodes[]
+              | select(.isResolved | not) | .comments.nodes[0]
+              | select(.author.login == "github-actions" and (.body | contains("<!-- approval-nudge -->")))] | length' \
+            | awk '{ n += $1 } END { print n + 0 }')
+          if [ "$open" -gt 0 ]; then
+            echo "this check's thread is still open"
+            exit 0
+          fi
+          echo "base=$(jq -r '.baseRefName' <<< "$pr")" | tee -a "$GITHUB_OUTPUT"
+          echo "approved_base=$(jq -r --arg at "$(jq -r 'last.submittedAt' <<< "$approvals")" '
+            .baseRefName as $now | .timelineItems.nodes | sort_by(.createdAt)
+            | map(select(.createdAt > $at)) | first.previousRefName // $now' <<< "$pr")" | tee -a "$GITHUB_OUTPUT"
+          echo "since=$(jq -r 'last.commit.oid' <<< "$approvals")" | tee -a "$GITHUB_OUTPUT"
+          echo "approvers=$(jq -r 'map(.author.login) | join(", ")' <<< "$approvals")" | tee -a "$GITHUB_OUTPUT"
+
+      - if: steps.approval.outputs.since != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          sparse-checkout: .github/prompts
+          persist-credentials: false
+
+      - id: compare
+        if: steps.approval.outputs.since != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          NAME: ${{ github.event.repository.name }}
+          PR: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ steps.approval.outputs.base }}
+          APPROVED_BASE: ${{ steps.approval.outputs.approved_base }}
+          SINCE: ${{ steps.approval.outputs.since }}
+          APPROVERS: ${{ steps.approval.outputs.approvers }}
+          FROM: ${{ github.event.changes.base.ref.from }}
+          FROM_SHA: ${{ github.event.changes.base.sha.from }}
+        run: |
+          set -euo pipefail
+          # A force push or a deleted base leaves these commits on no branch, so
+          # the checkout missed them. GitHub still serves them by SHA.
+          gh auth setup-git
+          git fetch --quiet --no-tags origin "$SINCE" ${FROM_SHA:+"$FROM_SHA"}
+          new_base=$(git merge-base "origin/$BASE" HEAD)
+
+          # A stacked PR retargeted after the PR below merged. Nothing new
+          # reaches it when the old base's change, applied to the new base,
+          # gives the new base. merge-tree exits 1 on a conflict and above 1 on
+          # an error.
+          if [ -n "$FROM_SHA" ]; then
+            fork=$(git merge-base "$FROM_SHA" "origin/$BASE")
+            tree=$(git merge-tree --write-tree --merge-base="$fork" "origin/$BASE" "$FROM_SHA") || [ $? -eq 1 ]
+            if [ "$tree" = "$(git rev-parse "origin/$BASE^{tree}")" ]; then
+              echo "everything in $FROM is already in $BASE"
+              exit 0
+            fi
+            old_tip=$FROM_SHA
+          # Measure from the base the approval saw. After the PR below was
+          # squash-merged, the base now would count that PR's lines as a change.
+          # A deleted base branch still has its last head in its own PR.
+          elif ! old_tip=$(git rev-parse -q --verify "origin/$APPROVED_BASE"); then
+            old_tip=$(gh api graphql -f owner="$OWNER" -f name="$NAME" -f ref="$APPROVED_BASE" -f query='
+              query($owner: String!, $name: String!, $ref: String!) {
+                repository(owner: $owner, name: $name) {
+                  pullRequests(headRefName: $ref, states: [MERGED, CLOSED], last: 1) {
+                    nodes { headRefOid }
+                  }
+                }
+              }' --jq '.data.repository.pullRequests.nodes[0].headRefOid // empty')
+            if [ -z "$old_tip" ]; then
+              echo "::warning::No branch or PR for $APPROVED_BASE, the base at the approval. Comparing against $BASE."
+              old_tip=origin/$BASE
+            else
+              git fetch --quiet --no-tags origin "$old_tip"
+            fi
+          fi
+          old_base=$(git merge-base "$old_tip" "$SINCE")
+
+          # Apply the approved change to the base now. What differs from the
+          # head is the author's work since the approval. A conflict leaves its
+          # markers in the applied file, so the author's resolution counts too.
+          # merge-tree prints the tree, then the files that conflicted.
+          git merge-tree --write-tree -z --name-only --no-messages \
+            --merge-base="$old_base" "$new_base" "$SINCE" > "$RUNNER_TEMP/applied" || [ $? -eq 1 ]
+          mapfile -d '' conflicts < "$RUNNER_TEMP/applied"
+          applied=${conflicts[0]}
+          conflicts=("${conflicts[@]:1}")
+          mapfile -d '' changed < <(git diff -z --name-only --no-renames "$applied" HEAD)
+          # Some conflicts leave no markers: a file the approved change deleted
+          # and the base modified keeps the base's version, and so does a binary
+          # file. An author who keeps that version drops the approved change,
+          # and the diff shows nothing.
+          hidden=()
+          for file in "${conflicts[@]}"; do
+            printf '%s\n' "${changed[@]}" | grep -qxF -- "$file" || hidden+=("$file")
+          done
+          changed+=("${hidden[@]}")
+          if [ "${#changed[@]}" -eq 0 ]; then
+            echo "same change as at the approval"
+            exit 0
+          fi
+          printf 'changed: %s\n' "${changed[@]}"
+          files=("${changed[@]/#/:(literal)}")
+
+          # A thread needs a path from GitHub's file list, which names a
+          # renamed file by its new name only.
+          # A plain assignment, so a failed call fails the step instead of
+          # reading as a PR with no files.
+          in_pr=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
+          if [ -z "$in_pr" ]; then
+            echo "::warning::The PR changes no file, so there is nothing to put the thread on."
+            exit 0
+          fi
+          path=$(grep -xF -f <(printf '%s\n' "${changed[@]}") <<< "$in_pr" | head -n1) || true
+          list="\`${changed[0]}\`"
+          [ "${#changed[@]}" -eq 1 ] || list="$list and $(( ${#changed[@]} - 1 )) more files"
+          echo "path=${path:-${in_pr%%$'\n'*}}" >> "$GITHUB_OUTPUT"
+          echo "what=[Approval nudge]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID): Changed after the approval from $APPROVERS (at ${SINCE:0:8})${FROM:+, with the base now \`$BASE\` instead of \`$FROM\`}: $list." >> "$GITHUB_OUTPUT"
+
+          {
+            printf 'Title: %s\n\nReview comments:\n' "$TITLE"
+            gh api --paginate "repos/$REPO/pulls/$PR/comments" \
+              --jq '.[] | "- \(.user.login) on \(.path):\(.line // .original_line):\n\(.body)\n"'
+            printf 'The approved change:\n'
+            git diff "$old_base" "$SINCE" -- "${files[@]}"
+            printf 'The change since the approval:\n'
+            git diff "$applied" HEAD -- "${files[@]}"
+          } > "$RUNNER_TEMP/nudge-input.txt"
+          # The model would see no diff for a conflict without markers. A base
+          # change brings in commits that no review comment asked for.
+          if [ "${#hidden[@]}" -gt 0 ] || [ -n "$FROM" ]; then
+            exit 0
+          fi
+          # The copilot provider passes the prompt file and this input as one
+          # argument, which Linux caps at 131072 bytes. The rest is for the
+          # prompt file, under 3 KB today.
+          size=$(wc -c < "$RUNNER_TEMP/nudge-input.txt")
+          if [ "$size" -gt 120000 ]; then
+            echo "::warning::The model input is $size bytes and the limit is 120000, so the model is not asked."
+            echo "note=The change is too large for the model to read." >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ask=true" >> "$GITHUB_OUTPUT"
+
+      # provider: copilot spawns the `copilot` CLI, which runners lack. A failed
+      # install counts as a failed model call, so the job still opens the thread.
+      - if: steps.compare.outputs.ask == 'true'
+        continue-on-error: true
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.22.1
+
+      - if: steps.compare.outputs.ask == 'true'
+        continue-on-error: true
+        run: npm install --global --ignore-scripts @github/copilot@1.0.127
+
+      # Pinned, so a new Copilot default cannot change the measured answers.
+      - id: verdict
+        if: steps.compare.outputs.ask == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/ai-inference@2c43c91ae16266ca159d311430343c67a5ffa222 # v3
+        with:
+          provider: copilot
+          model: claude-sonnet-5.5
+          system-prompt-file: .github/prompts/rsk-approval-nudge.md
+          prompt-file: ${{ runner.temp }}/nudge-input.txt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - if: steps.compare.outputs.path != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          FILE: ${{ steps.compare.outputs.path }}
+          WHAT: ${{ steps.compare.outputs.what }}
+          NOTE: ${{ steps.compare.outputs.note }}
+          ANSWER: ${{ steps.verdict.outputs.response }}
+        run: |
+          set -euo pipefail
+          review=$(jq -r '.request_review' <<< "$ANSWER" 2>/dev/null || true)
+          # The reason is model text about an untrusted diff. In a code span, on
+          # one line and with no backtick to close it, GitHub renders no link,
+          # image, HTML or mention.
+          reason=$(jq -j '"`" + (.reason | gsub("[`\\s]+"; " ")) + "`"' <<< "$ANSWER" 2>/dev/null || true)
+
+          # A plain comment, not a review thread, so the merge does not wait.
+          if [ "$review" = false ]; then
+            gh pr comment "$PR" --repo "$REPO" --body "$WHAT
+
+          No new review looks needed: $reason
+          If you disagree, re-request review from them."
+            exit 0
+          fi
+          [ "$review" != true ] || NOTE="Another review looks needed: $reason"
+          [ -z "$NOTE" ] || NOTE+=$'\n\n'
+
+          # The logins carry no @, because the author decides whether to ask
+          # them again.
+          gh api --method POST "repos/$REPO/pulls/$PR/comments" \
+            -f commit_id="$HEAD" -f path="$FILE" -f subject_type=file \
+            -f body="<!-- approval-nudge -->
+          $WHAT
+
+          ${NOTE}If this needs another look, re-request review from them. If it does not, resolve this thread. The merge waits until this thread is resolved." > /dev/null
+          echo "thread posted on $FILE"
