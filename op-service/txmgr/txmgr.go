@@ -989,6 +989,9 @@ func (m *SimpleTxManager) queryReceipt(ctx context.Context, txHash common.Hash, 
 		sendState.TxNotMined(txHash)
 		m.l.Trace("Transaction not yet mined", "tx", txHash)
 		return nil
+	} else if readCanceled(ctx, err) {
+		m.l.Debug("Receipt retrieval canceled", "tx", txHash, "err", err)
+		return nil
 	} else if err != nil {
 		m.metr.RPCError()
 		m.l.Info("Receipt retrieval failed", "tx", txHash, "err", err)
@@ -1004,7 +1007,10 @@ func (m *SimpleTxManager) queryReceipt(ctx context.Context, txHash common.Hash, 
 
 	txHeight := bigs.Uint64Strict(receipt.BlockNumber)
 	tip, err := m.backend.HeaderByNumber(ctx, nil)
-	if err != nil {
+	if readCanceled(ctx, err) {
+		m.l.Debug("Tip fetch canceled", "err", err)
+		return nil
+	} else if err != nil {
 		m.metr.RPCError()
 		m.l.Error("Unable to fetch tip", "err", err)
 		return nil
@@ -1012,7 +1018,9 @@ func (m *SimpleTxManager) queryReceipt(ctx context.Context, txHash common.Hash, 
 
 	m.metr.RecordBaseFee(tip.BaseFee)
 
-	if blobFee, err := m.backend.BlobBaseFee(ctx); err != nil {
+	if blobFee, err := m.backend.BlobBaseFee(ctx); readCanceled(ctx, err) {
+		m.l.Debug("Blob base fee fetch canceled", "err", err)
+	} else if err != nil {
 		m.metr.RPCError()
 		m.l.Warn("Unable to fetch blob base fee", "err", err)
 	} else {
@@ -1042,6 +1050,15 @@ func (m *SimpleTxManager) queryReceipt(ctx context.Context, txHash common.Hash, 
 	confsRemaining := (txHeight + m.cfg.NumConfirmations) - (tipHeight + 1)
 	m.l.Debug("Transaction not yet confirmed", "tx", txHash, "confsRemaining", confsRemaining)
 	return nil
+}
+
+// RSK: readCanceled reports whether a read failed only because ctx was
+// cancelled. sendTx cancels the receipt polls it no longer needs once a tx
+// confirms, and a read they have in flight then returns context.Canceled:
+// that is not an RPC error. A timeout is one, and so is an error that only
+// says "context canceled" while ctx is still live.
+func readCanceled(ctx context.Context, err error) bool {
+	return errors.Is(err, context.Canceled) && errors.Is(ctx.Err(), context.Canceled)
 }
 
 // increaseGasPrice returns a new transaction that is equivalent to the input transaction but with
