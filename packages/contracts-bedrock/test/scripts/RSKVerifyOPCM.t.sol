@@ -57,7 +57,7 @@ contract RSKVerifyOPCMTest is Test {
     }
 
     function test_validateDevFeatureBitmap_devFeaturesOnRootstockMainnet_reverts() external {
-        RSKVerifyOPCM_Harness rsk = _rskWithDevFeatures();
+        RSKVerifyOPCM_Harness rsk = _rskWithDevFeatures(bytes32(uint256(1)));
 
         vm.chainId(30);
         vm.expectRevert(VerifyOPCM.VerifyOPCM_DevFeatureBitmapNotEmpty.selector);
@@ -65,8 +65,16 @@ contract RSKVerifyOPCMTest is Test {
         assertFalse(rsk.verifyZeroOnMainnet(RSK_DEV_FEATURES, "devFeatureBitmap"));
     }
 
+    function test_validateDevFeatureBitmap_noDevFeaturesOnRootstockMainnet_succeeds() external {
+        RSKVerifyOPCM_Harness rsk = _rskWithDevFeatures(bytes32(0));
+
+        vm.chainId(30);
+        rsk.validateDevFeatureBitmap(IOPContractsManagerV2(RSK_DEV_FEATURES));
+        assertTrue(rsk.verifyZeroOnMainnet(RSK_DEV_FEATURES, "devFeatureBitmap"));
+    }
+
     function test_validateDevFeatureBitmap_devFeaturesOnRootstockTestnetAndRegtest_succeeds() external {
-        RSKVerifyOPCM_Harness rsk = _rskWithDevFeatures();
+        RSKVerifyOPCM_Harness rsk = _rskWithDevFeatures(bytes32(uint256(1)));
 
         vm.chainId(31);
         rsk.validateDevFeatureBitmap(IOPContractsManagerV2(RSK_DEV_FEATURES));
@@ -77,12 +85,8 @@ contract RSKVerifyOPCMTest is Test {
         assertTrue(rsk.verifyZeroOnMainnet(RSK_DEV_FEATURES, "devFeatureBitmap"));
     }
 
-    function _rskWithDevFeatures() internal returns (RSKVerifyOPCM_Harness) {
-        vm.mockCall(
-            RSK_DEV_FEATURES,
-            abi.encodeCall(IOPContractsManagerV2.devFeatureBitmap, ()),
-            abi.encode(bytes32(uint256(1)))
-        );
+    function _rskWithDevFeatures(bytes32 _bitmap) internal returns (RSKVerifyOPCM_Harness) {
+        vm.mockCall(RSK_DEV_FEATURES, abi.encodeCall(IOPContractsManagerV2.devFeatureBitmap, ()), abi.encode(_bitmap));
         return new RSKVerifyOPCM_Harness();
     }
 
